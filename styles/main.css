@@ -52,6 +52,10 @@
       top: 1px;
       right: 10px;
       cursor: default;
+
+      &:focus-visible {
+        transform: scale(1);
+      }
     }
 
     /* A single filled dot represents the item's mutually exclusive file state.
@@ -61,9 +65,12 @@
       display: none;
     }
 
-    &[data-file-state="modified"]:not(:hover):not(.is-hovered) .tab-status,
-    &[data-file-state="conflicted"]:not(:hover):not(.is-hovered) .tab-status,
-    &[data-file-state="removed"]:not(:hover):not(.is-hovered) .tab-status {
+    &:is(
+        [data-file-state="modified"],
+        [data-file-state="conflicted"],
+        [data-file-state="removed"]
+      ):not(:hover, .is-hovered, :focus-within)
+      .tab-status {
       position: absolute;
       top: 0;
       bottom: 0;
@@ -83,12 +90,15 @@
       pointer-events: none;
     }
 
-    /* Hide the ✕ while the marker is showing. Uses visibility, not the theme's
-       animated transform, so clearing a status snaps the ✕ back with no flicker. */
-    &[data-file-state="modified"]:not(:hover):not(.is-hovered) .close-icon,
-    &[data-file-state="conflicted"]:not(:hover):not(.is-hovered) .close-icon,
-    &[data-file-state="removed"]:not(:hover):not(.is-hovered) .close-icon {
-      visibility: hidden;
+    /* Keep the close action reachable from the keyboard while the dot is visible. */
+    &:is(
+        [data-file-state="modified"],
+        [data-file-state="conflicted"],
+        [data-file-state="removed"]
+      ):not(:hover, .is-hovered, :focus-within)
+      .close-icon {
+      opacity: 0;
+      pointer-events: none;
     }
 
     /* The dot describes persistence: local edits, disk divergence or backing

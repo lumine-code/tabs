@@ -12,7 +12,8 @@ describe("Tab persistence-marker CSS roles", () => {
     const tab = document.createElement("li");
     tab.className = "tab active";
     tab.style.pointerEvents = "none";
-    tab.innerHTML = '<span class="tab-status"></span><span class="close-icon"></span>';
+    tab.innerHTML =
+      '<span class="tab-status"></span><button type="button" class="close-icon icon-button" aria-label="Close tab"></button>';
     bar.appendChild(tab);
     jasmine.attachToDOM(bar);
     try {
@@ -22,10 +23,10 @@ describe("Tab persistence-marker CSS roles", () => {
         const marker = tab.querySelector(".tab-status");
         const close = tab.querySelector(".close-icon");
         expect(getComputedStyle(marker).display).toBe("flex");
-        expect(getComputedStyle(close).visibility).toBe("hidden");
+        expect(getComputedStyle(close).opacity).toBe("0");
         tab.classList.add("is-hovered");
         expect(getComputedStyle(marker).display).toBe("none");
-        expect(getComputedStyle(close).visibility).toBe("visible");
+        expect(getComputedStyle(close).opacity).toBe("1");
         tab.classList.remove("is-hovered");
       }
     } finally {
