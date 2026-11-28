@@ -13,7 +13,7 @@ describe("Tab persistence-marker CSS roles", () => {
     tab.className = "tab active";
     tab.style.pointerEvents = "none";
     tab.innerHTML =
-      '<span class="tab-status"></span><button type="button" class="close-icon icon-button" aria-label="Close tab"></button>';
+      '<span class="tab-status"></span><button type="button" class="close-icon" aria-label="Close tab"></button>';
     bar.appendChild(tab);
     jasmine.attachToDOM(bar);
     try {

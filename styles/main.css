@@ -51,10 +51,18 @@
       position: absolute;
       top: 1px;
       right: 10px;
+      appearance: none;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
       cursor: default;
 
       &:focus-visible {
         transform: scale(1);
+        outline: 2px solid var(--accent-indicator-color);
+        outline-offset: -2px;
       }
     }
 
@@ -277,11 +285,18 @@
   padding: 0;
   font: inherit;
   border: 0;
+  background: transparent;
+  color: inherit;
   cursor: default;
   -webkit-user-drag: none;
 
   &[hidden] {
     display: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-indicator-color);
+    outline-offset: -2px;
   }
 
   > .close-icon {
