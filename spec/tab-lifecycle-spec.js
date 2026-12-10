@@ -14,6 +14,21 @@ describe("tabs package ownership", () => {
     tab = bar.tabForItem(editor);
   });
 
+  it("releases an inactive tab's pane item target when the package is deactivated", async () => {
+    const workspace = lumine.workspace;
+    jasmine.attachToDOM(workspace.getElement());
+    const { item, label } = tab;
+    const activeEditor = await workspace.open();
+
+    expect(pane.getActiveItem()).toBe(activeEditor);
+    expect(workspace.getPaneItemForTarget(label)).toBe(item);
+
+    await lumine.packages.deactivatePackage("tabs");
+
+    expect(pane.getItems()).toContain(item);
+    expect(workspace.getPaneItemForTarget(label)).toBeUndefined();
+  });
+
   it("disposes tab observers and icon bindings when the package is deactivated", async () => {
     spyOn(tab, "updateTitle").and.callThrough();
     spyOn(tab, "updateIconVisibility").and.callThrough();
