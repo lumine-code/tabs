@@ -14,6 +14,51 @@ describe("tabs package ownership", () => {
     tab = bar.tabForItem(editor);
   });
 
+  it("retires the old window's occupancy frame and resize observer when the bar moves", () => {
+    const makeWindow = () => ({
+      requestAnimationFrame: jasmine.createSpy("request frame").and.returnValue(0),
+      cancelAnimationFrame: jasmine.createSpy("cancel frame"),
+      ResizeObserver: class {
+        constructor(callback) {
+          this.notify = () => callback([], this);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    });
+    const first = makeWindow();
+    const second = makeWindow();
+    const element = { ownerDocument: { defaultView: first } };
+    const Layout = main.tabBarViews.get(pane).layout.constructor;
+    const layout = new Layout({ element, tabs: [] });
+    const measure = spyOn(layout, "updateOccupancy");
+    try {
+      const oldObserver = layout.resizeObserver;
+      oldObserver.notify();
+      expect(first.requestAnimationFrame).toHaveBeenCalledTimes(1);
+      element.ownerDocument = { defaultView: second };
+      layout.bindWindow();
+      expect(first.cancelAnimationFrame).toHaveBeenCalledOnceWith(0);
+
+      first.requestAnimationFrame.calls.first().args[0](10);
+      expect(measure).not.toHaveBeenCalled();
+      layout.resizeObserver.notify();
+      expect(second.requestAnimationFrame).toHaveBeenCalledTimes(1);
+      second.requestAnimationFrame.calls.first().args[0](20);
+      expect(measure).toHaveBeenCalledTimes(1);
+      oldObserver.notify();
+      expect(second.requestAnimationFrame).toHaveBeenCalledTimes(1);
+
+      layout.scheduleOccupancyUpdate();
+      layout.dispose();
+      second.requestAnimationFrame.calls.mostRecent().args[0](30);
+      expect(second.cancelAnimationFrame).toHaveBeenCalledOnceWith(0);
+      expect(measure).toHaveBeenCalledTimes(1);
+    } finally {
+      layout.dispose();
+    }
+  });
+
   it("releases an inactive tab's pane item target when the package is deactivated", async () => {
     const workspace = lumine.workspace;
     jasmine.attachToDOM(workspace.getElement());
