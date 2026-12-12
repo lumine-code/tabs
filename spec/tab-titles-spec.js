@@ -68,4 +68,21 @@ describe("tab title groups", () => {
     expect(titleFor(renamed)).toBe("b/other.txt");
     expect(titleFor(destination)).toBe("c/other.txt");
   });
+
+  it("leaves unrelated labels alone while opening, renaming, reordering and closing tabs", async () => {
+    const first = addItem("same.txt", "a");
+    const untouched = addItem("untouched.txt", "b");
+    const read = spyOn(untouched, "getTitle").and.callThrough();
+    const write = spyOn(bar.tabForItem(untouched), "updateTitle").and.callThrough();
+    const others = Array.from({ length: 40 }, (_, i) => addItem("file-" + i, "other"));
+    const moved = others.at(-1);
+    moved.rename("same.txt");
+    pane.moveItem(moved, 0);
+    expect(titleFor(first)).toBe("a/same.txt");
+    expect(titleFor(moved)).toBe("other/same.txt");
+    await pane.destroyItem(moved);
+    expect(titleFor(first)).toBe("same.txt");
+    expect(read).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
 });

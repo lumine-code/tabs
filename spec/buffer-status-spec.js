@@ -94,6 +94,36 @@ describe("tab titles with unsaved buffers", () => {
     pane.destroy();
   });
 
+  it("keeps the exact current path in both splits after a rename and a late save event", async () => {
+    const original = editor.getPath();
+    const intermediate = path.join(directory, "intermediate.txt");
+    const renamed = path.join(directory, "Renamed.txt");
+    fs.writeFileSync(intermediate, "original\n");
+    fs.writeFileSync(renamed, "original\n");
+    const copy = editor.copy();
+    const listener = copy.onDidChangePath((current) => {
+      if (current === intermediate) copy.getBuffer().setPath(renamed);
+    });
+    const pane = lumine.workspace.paneForItem(editor).splitRight({ items: [copy] });
+    const main = lumine.packages.getActivePackage("tabs").mainModule;
+    const other = main.tabBarViews.get(pane).tabForItem(pane.getActiveItem());
+    try {
+      editor.getBuffer().setPath(intermediate);
+      expect(other.element.path).toBe(renamed);
+      editor.getBuffer().emitter.emit("did-save", { path: original });
+      for (const view of [tab, other]) {
+        expect(view.path).toBe(renamed);
+        expect(view.element.path).toBe(renamed);
+        expect(view.itemTitle.dataset.path).toBe(renamed);
+        expect(view.element.title).toBe(renamed);
+        expect(view.label.textContent).toBe("Renamed.txt");
+      }
+    } finally {
+      listener.dispose();
+      pane.destroy();
+    }
+  });
+
   it("clears the unsaved title when saving outside Git", async () => {
     tab.unsetVcsStatus();
     editor.insertText("changed");
