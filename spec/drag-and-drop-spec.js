@@ -196,19 +196,16 @@ describe("Tabs workspace drag-and-drop integration", () => {
     let finishOpen;
     const pendingOpen = new Promise((resolve) => (finishOpen = resolve));
     const stagedItem = lumine.workspace.buildTextEditor();
-    const open = spyOn(lumine.workspace, "open").and.returnValue(pendingOpen);
+    // Delay item creation while the workspace still owns transfer staging.
+    const create = spyOn(lumine.workspace, "createItemForURI").and.returnValue(pendingOpen);
     const commit = spyOn(lumine.workspaceDrops, "commit").and.resolveTo(true);
-    const outcome = startRemoteDrop(remoteDescriptor("")).then(
-      (result) => ({ result }),
-      (error) => ({ error }),
-    );
-    await conditionPromise(() => open.calls.count() === 1);
+    const outcome = startRemoteDrop(remoteDescriptor(""));
+    await conditionPromise(() => create.calls.count() === 1);
 
     await lumine.packages.deactivatePackage("tabs");
-    pane.addItem(stagedItem);
     finishOpen(stagedItem);
 
-    expect((await outcome).error).toEqual(jasmine.any(Error));
+    await expectAsync(outcome).toBeRejectedWithError("The pane item transfer was cancelled");
     expect(stagedItem.isDestroyed()).toBe(true);
     expect(pane.getItems()).toEqual([firstItem, secondItem]);
     expect(pane.getActiveItem()).toBe(secondItem);
@@ -218,15 +215,12 @@ describe("Tabs workspace drag-and-drop integration", () => {
   it("retains an acknowledged remote move without focusing after package deactivation", async () => {
     let finishCommit;
     const pendingCommit = new Promise((resolve) => (finishCommit = resolve));
-    const stagedItem = lumine.workspace.buildTextEditor();
-    spyOn(lumine.workspace, "open").and.callFake(async () => {
-      pane.addItem(stagedItem);
-      return stagedItem;
-    });
     const commit = spyOn(lumine.workspaceDrops, "commit").and.returnValue(pendingCommit);
     const focus = spyOn(lumine.window, "focus").and.resolveTo();
     const outcome = startRemoteDrop(remoteDescriptor(""));
     await conditionPromise(() => commit.calls.count() === 1);
+    const stagedItem = pane.getItems()[0];
+    expect(stagedItem.getText()).toBe("source draft");
 
     await lumine.packages.deactivatePackage("tabs");
     finishCommit(true);
