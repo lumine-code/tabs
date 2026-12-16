@@ -291,6 +291,12 @@
         "type": "separator"
       },
       {
+        "label": "Close Pane and Shrink Dock",
+        "command": "dock:close-pane-and-shrink",
+        "group": "close",
+        "order": 100
+      },
+      {
         "label": "Hide Dock",
         "command": "dock:hide",
         "group": "visibility",

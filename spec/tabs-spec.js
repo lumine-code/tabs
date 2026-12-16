@@ -97,7 +97,7 @@ describe("Tabs package main", () => {
       expect(labels.filter((label) => label === "Close Pane").length).toBe(1);
     });
 
-    it("offers Hide Dock only on tabs inside a dock and hides that dock", async () => {
+    it("places dock actions after Close Pane on dock tabs and the bar", async () => {
       const centerTab = tabBarElement.querySelector(".tab");
       const dock = lumine.workspace.getLeftDock();
       const dockItem = {
@@ -112,6 +112,16 @@ describe("Tabs package main", () => {
 
       expect(labelsFor(centerTab)).not.toContain("Hide Dock");
       expect(labelsFor(dockTab)).toContain("Hide Dock");
+      const shrink = "Close Pane and Shrink Dock";
+      expect(labelsFor(centerTab)).not.toContain(shrink);
+      for (const target of [dockTab, dockTab.closest(".tab-bar")]) {
+        const labels = labelsFor(target);
+        expect(labels.filter((label) => label === shrink)).toHaveLength(1);
+        expect(labels.indexOf(shrink)).toBe(labels.indexOf("Close Pane") + 1);
+        expect(
+          lumine.contextMenu.templateForElement(target).find((row) => row.label === shrink).command,
+        ).toBe("dock:close-pane-and-shrink");
+      }
 
       jasmine.attachToDOM(lumine.workspace.getElement());
       dock.show();
