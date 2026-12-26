@@ -71,6 +71,36 @@ describe("tab title groups", () => {
     assert.equal(titleFor(destination), "c/other.txt");
   });
 
+  it("resolves each duplicate once when restoring a pane and never moves existing tabs", async (t) => {
+    const same = Array.from({ length: 64 }, (_, i) => addItem("index.js", "dir-" + i));
+    const unique = addItem("notes.txt", "other");
+    const order = pane.getItems();
+    await lumine.packages.deactivatePackage("tabs");
+    const atEnd = lumine.config.get("tabs.addNewTabsAtEnd");
+    t.after(() => lumine.config.set("tabs.addNewTabsAtEnd", atEnd));
+    lumine.config.set("tabs.addNewTabsAtEnd", true);
+    const reads = same.map((item) => t.mock.method(item, "getLongTitle"));
+    const unrelated = t.mock.method(unique, "getLongTitle");
+    const move = t.mock.method(pane, "moveItem");
+    const main = (await lumine.packages.activatePackage(packageRoot)).mainModule;
+    bar = main.tabBarViews.get(pane);
+
+    assert.equal(move.mock.callCount(), 0);
+    assert.deepEqual(pane.getItems(), order);
+    assert.deepEqual(
+      bar.tabs.map((tab) => tab.item),
+      order,
+    );
+    assert.equal(unrelated.mock.callCount(), 0);
+    for (const [i, item] of same.entries()) {
+      assert.equal(reads[i].mock.callCount(), 1);
+      assert.equal(titleFor(item), "dir-" + i + "/index.js");
+    }
+    same[0].rename("other.txt");
+    assert.equal(titleFor(same[0]), "other.txt");
+    assert.equal(titleFor(unique), "notes.txt");
+  });
+
   it("leaves unrelated labels alone while opening, renaming, reordering and closing tabs", async (t) => {
     const first = addItem("same.txt", "a");
     const untouched = addItem("untouched.txt", "b");
