@@ -41,11 +41,7 @@ describe("TabDropProvider", () => {
 
   it("uses core's validated transfer and split decision", () => {
     const prepared = { descriptor, allowSplit: true, sameWindow: false };
-    transferScope.prepareDrop.mock.mockImplementation(
-      ((value) => () => {
-        return value;
-      })(prepared),
-    );
+    transferScope.prepareDrop.mock.mockImplementation(() => prepared);
 
     assert.equal(provider.prepareDrop({ descriptor, pane }), prepared);
     assert.deepEqual(globalThis.callArgs(transferScope.prepareDrop), [[descriptor, pane]]);
@@ -64,9 +60,7 @@ describe("TabDropProvider", () => {
     assert.deepEqual(globalThis.callArgs(transferScope.performDrop), [[context, prepared]]);
 
     transferScope.performDrop.mock.mockImplementation(
-      ((value) => () => {
-        return Promise.reject(value);
-      })(new Error("transfer cancelled")),
+      globalThis.mockResult.reject(new Error("transfer cancelled")),
     );
     await assert.rejects(
       provider.perform(context, prepared),

@@ -99,9 +99,7 @@ describe("TabBarView", () => {
         const pendingResult = new Promise((resolve) => (resolveRepository = resolve));
         lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
         repository.ensureStatusSnapshot.mock.mockImplementation(
-          ((value) => () => {
-            return value;
-          })(new Promise((resolve) => (resolveSnapshot = resolve))),
+          globalThis.mockResult.value(new Promise((resolve) => (resolveSnapshot = resolve))),
         );
         const newTab = createFileTab();
         const setup = newTab.setupVcsStatus();
@@ -115,9 +113,7 @@ describe("TabBarView", () => {
 
         repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         repository.getStatusSnapshot.mock.mockImplementation(
-          ((value) => () => {
-            return value;
-          })({ initialized: true }),
+          globalThis.mockResult.value({ initialized: true }),
         );
         resolveSnapshot();
         await setup;
@@ -221,9 +217,7 @@ describe("TabBarView", () => {
         lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
         const newTab = createFileTab();
         lumine.repositories.resolveForPath.mock.mockImplementation(
-          ((value) => () => {
-            return value;
-          })(new Promise((resolve) => (resolveCurrent = resolve))),
+          globalThis.mockResult.value(new Promise((resolve) => (resolveCurrent = resolve))),
         );
         const setup = newTab.setupVcsStatus();
 
@@ -241,11 +235,7 @@ describe("TabBarView", () => {
         const returnValue = { initialized: false };
         repository.getStatusSnapshot.mock.mockImplementation(() => returnValue);
         const error = new Error("Git unavailable");
-        repository.ensureStatusSnapshot.mock.mockImplementation(
-          ((value) => () => {
-            return Promise.reject(value);
-          })(error),
-        );
+        repository.ensureStatusSnapshot.mock.mockImplementation(() => Promise.reject(error));
         t.mock.method(console, "error", () => {});
 
         const newTab = createFileTab();
@@ -255,18 +245,14 @@ describe("TabBarView", () => {
         globalThis.assertCalledWith(console.error, "Unable to load tab Git status", error);
 
         repository.getStatusSnapshot.mock.mockImplementation(
-          ((value) => () => {
-            return value;
-          })({ initialized: true }),
+          globalThis.mockResult.value({ initialized: true }),
         );
         repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         repository.emitDidChangeStatusSnapshot();
         await conditionPromise(() => newTab.itemTitle.classList.contains("status-ignored"));
 
         repository.getStatusSnapshot.mock.mockImplementation(
-          ((value) => () => {
-            return value;
-          })({ initialized: false }),
+          globalThis.mockResult.value({ initialized: false }),
         );
         const retry = newTab.setupVcsStatus();
         assert.ok(newTab.itemTitle.classList.contains("status-ignored"));

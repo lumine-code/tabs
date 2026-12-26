@@ -201,13 +201,7 @@ describe("Tabs workspace drag-and-drop integration", () => {
     const pendingOpen = new Promise((resolve) => (finishOpen = resolve));
     const stagedItem = lumine.workspace.buildTextEditor();
     // Delay item creation while the workspace still owns transfer staging.
-    const create = t.mock.method(
-      lumine.workspace,
-      "createItemForURI",
-      ((value) => () => {
-        return value;
-      })(pendingOpen),
-    );
+    const create = t.mock.method(lumine.workspace, "createItemForURI", () => pendingOpen);
     const commit = t.mock.method(lumine.workspaceDrops, "commit", async () => true);
     const outcome = startRemoteDrop(remoteDescriptor(""));
     await conditionPromise(() => create.mock.callCount() === 1);
@@ -228,13 +222,7 @@ describe("Tabs workspace drag-and-drop integration", () => {
   it("retains an acknowledged remote move without focusing after package deactivation", async (t) => {
     let finishCommit;
     const pendingCommit = new Promise((resolve) => (finishCommit = resolve));
-    const commit = t.mock.method(
-      lumine.workspaceDrops,
-      "commit",
-      ((value) => () => {
-        return value;
-      })(pendingCommit),
-    );
+    const commit = t.mock.method(lumine.workspaceDrops, "commit", () => pendingCommit);
     const focus = t.mock.method(lumine.window, "focus", async () => {});
     const outcome = startRemoteDrop(remoteDescriptor(""));
     await conditionPromise(() => commit.mock.callCount() === 1);

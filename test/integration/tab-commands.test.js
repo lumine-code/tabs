@@ -267,13 +267,7 @@ describe("tab command targets", () => {
     const pending = new Promise((resolve) => {
       finish = resolve;
     });
-    t.mock.method(
-      first,
-      "copy",
-      ((value) => () => {
-        return value;
-      })(pending),
-    );
+    t.mock.method(first, "copy", () => pending);
     const before = lumine.workspace.getCenter().getPanes().slice();
     const command = lumine.commands.dispatch(
       barFor(pane).tabForItem(first).itemTitle,

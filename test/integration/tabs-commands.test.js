@@ -180,13 +180,7 @@ describe("TabBarView", () => {
 
     describe("when tabs:open-in-new-window is fired", () => {
       beforeEach((t) =>
-        t.mock.method(
-          fixture.transferScope,
-          "openInNewWindow",
-          ((value) => () => {
-            return Promise.resolve(value);
-          })({}),
-        ),
+        t.mock.method(fixture.transferScope, "openInNewWindow", globalThis.mockResult.resolve({})),
       );
 
       it("passes the context target to the shared transfer scope without closing it first", () => {
