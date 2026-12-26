@@ -1,7 +1,16 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+
+function isCloseTo(actual, expected, precision = 2) {
+  if (actual === null || expected === null) throw new TypeError("Expected numbers");
+  if (Math.abs(expected) === Infinity) return actual === expected;
+  const scale = 10 ** (precision + 1);
+  return Math.round(Math.abs(expected - actual) * scale) <= (10 ** -precision / 2) * scale;
+}
 const fs = require("fs");
 const path = require("path");
 const { Emitter, Icon } = require("lumine");
-const { buildDragEvent, buildDragEvents } = require("./event-helpers.js");
+const { buildDragEvent, buildDragEvents } = require("../../spec/event-helpers.js");
 
 describe("dock tab icon presentation", () => {
   let main, resources;
@@ -72,15 +81,14 @@ describe("dock tab icon presentation", () => {
   }
 
   beforeEach(async () => {
-    jasmine.useRealClock();
     resources = [];
-    main = (await lumine.packages.activatePackage(path.join(__dirname, ".."))).mainModule;
+    main = (await lumine.packages.activatePackage(path.join(__dirname, "../.."))).mainModule;
     const workspace = lumine.workspace.getElement();
     Object.assign(workspace.style, { width: "900px", height: "500px" });
     workspace.style.setProperty("--ui-tab-height", "32px");
     workspace.style.setProperty("--ui-icon-size", "16px");
     workspace.style.setProperty("--ui-icon-spacing", "6px");
-    jasmine.attachToDOM(workspace);
+    globalThis.attachToDOM(workspace);
   });
 
   afterEach(() => {
@@ -89,32 +97,32 @@ describe("dock tab icon presentation", () => {
   });
 
   it("keeps titles by default and changes every dock live without changing center tabs", () => {
-    expect(lumine.config.get("tabs.dockTabsMode")).toBe("titles");
-    const filePath = path.join(__dirname, "fixtures", "sample.js");
+    assert.equal(lumine.config.get("tabs.dockTabsMode"), "titles");
+    const filePath = path.join(__dirname, "../../spec", "fixtures", "sample.js");
     const center = addItem("center", "sample.js", { filePath });
     const dockTabs = ["left", "right", "bottom"].map((location) =>
       addItem(location, `${location} view`, { iconName: "tools" }),
     );
     for (const { bar, tab, item } of [center, ...dockTabs]) {
-      expect(bar.element.classList.contains("icons-only")).toBeFalse();
-      expect(tab.itemTitle.querySelector(".tab-label").textContent).toBe(item.getTitle());
-      expect(tab.element.getAttribute("aria-label")).toBe(item.getTitle());
+      assert.equal(bar.element.classList.contains("icons-only"), false);
+      assert.equal(tab.itemTitle.querySelector(".tab-label").textContent, item.getTitle());
+      assert.equal(tab.element.getAttribute("aria-label"), item.getTitle());
     }
-    expect(center.tab.element.title).toBe(filePath);
+    assert.equal(center.tab.element.title, filePath);
 
     lumine.config.set("tabs.dockTabsMode", "icons");
 
     for (const { bar, tab, item } of dockTabs) {
-      expect(bar.element.classList.contains("icons-only")).toBeTrue();
-      expect(tab.element.title).toBe(item.getTitle());
+      assert.equal(bar.element.classList.contains("icons-only"), true);
+      assert.equal(tab.element.title, item.getTitle());
     }
-    expect(center.bar.element.classList.contains("icons-only")).toBeFalse();
-    expect(center.tab.element.title).toBe(filePath);
+    assert.equal(center.bar.element.classList.contains("icons-only"), false);
+    assert.equal(center.tab.element.title, filePath);
 
     lumine.config.set("tabs.dockTabsMode", "titles");
     for (const { bar, tab } of dockTabs) {
-      expect(bar.element.classList.contains("icons-only")).toBeFalse();
-      expect(tab.element.hasAttribute("title")).toBeFalse();
+      assert.equal(bar.element.classList.contains("icons-only"), false);
+      assert.equal(tab.element.hasAttribute("title"), false);
     }
   });
 
@@ -124,22 +132,22 @@ describe("dock tab icon presentation", () => {
     const splitItem = createItem("Split view", { iconName: "tools" });
     const splitPane = source.pane.splitDown({ items: [splitItem] });
     const splitBar = main.tabBarViews.get(splitPane);
-    expect(splitBar.element.classList.contains("icons-only")).toBeTrue();
-    expect(splitBar.tabForItem(splitItem).element.title).toBe("Split view");
+    assert.equal(splitBar.element.classList.contains("icons-only"), true);
+    assert.equal(splitBar.tabForItem(splitItem).element.title, "Split view");
 
     const moved = addItem("center", "Movable view", { iconName: "tools" });
     const rightPane = paneFor("right");
     moved.pane.moveItemToPane(moved.item, rightPane);
     const dockTab = main.tabBarViews.get(rightPane).tabForItem(moved.item);
-    expect(main.tabBarViews.get(rightPane).element.classList.contains("icons-only")).toBeTrue();
-    expect(dockTab.element.title).toBe("Movable view");
-    expect(moved.bar.tabForItem(moved.item)).toBeUndefined();
+    assert.equal(main.tabBarViews.get(rightPane).element.classList.contains("icons-only"), true);
+    assert.equal(dockTab.element.title, "Movable view");
+    assert.equal(moved.bar.tabForItem(moved.item), undefined);
 
     rightPane.moveItemToPane(moved.item, moved.pane);
     const centerTab = main.tabBarViews.get(moved.pane).tabForItem(moved.item);
-    expect(main.tabBarViews.get(moved.pane).element.classList.contains("icons-only")).toBeFalse();
-    expect(centerTab.element.hasAttribute("title")).toBeFalse();
-    expect(centerTab.element.getAttribute("aria-label")).toBe("Movable view");
+    assert.equal(main.tabBarViews.get(moved.pane).element.classList.contains("icons-only"), false);
+    assert.equal(centerTab.element.hasAttribute("title"), false);
+    assert.equal(centerTab.element.getAttribute("aria-label"), "Movable view");
   });
 
   for (const [location, kind, descriptor, glyphSelector] of [
@@ -152,7 +160,7 @@ describe("dock tab icon presentation", () => {
     ],
     ["bottom", "letter glyph", () => Icon.letter("R"), ".icon-letter-glyph"],
   ]) {
-    it(`reorders ${location} dock tabs by dragging their ${kind} through the registered drop target`, async () => {
+    it(`reorders ${location} dock tabs by dragging their ${kind} through the registered drop target`, async (t) => {
       lumine.config.set("tabs.dockTabsMode", "icons");
       if (descriptor) {
         resources.push(
@@ -166,7 +174,7 @@ describe("dock tab icon presentation", () => {
       second.pane.activateItem(second.item);
       const third = addItem(location, "Third view", { iconName: "tools" });
       const { pane, bar } = first;
-      expect(pane.getItems()).toEqual([first.item, second.item, third.item]);
+      assert.deepEqual(pane.getItems(), [first.item, second.item, third.item]);
       lumine.workspace[`get${location[0].toUpperCase()}${location.slice(1)}Dock`]().show();
       Object.assign(bar.element.style, {
         position: "fixed",
@@ -177,9 +185,9 @@ describe("dock tab icon presentation", () => {
       });
       await waitForFrames(() => third.tab.element.getBoundingClientRect().width >= 32);
       for (const { tab } of [first, second, third]) {
-        expect(getComputedStyle(tab.itemTitle.querySelector(".tab-label")).display).toBe("none");
+        assert.equal(getComputedStyle(tab.itemTitle.querySelector(".tab-label")).display, "none");
       }
-      const performDrop = spyOn(main.transferScope, "performDrop").and.callThrough();
+      const performDrop = t.mock.method(main.transferScope, "performDrop");
 
       async function drag(source, target, after, expectedItems) {
         const sourceTarget = glyphSelector
@@ -188,26 +196,26 @@ describe("dock tab icon presentation", () => {
         const dropTarget = glyphSelector
           ? target.tab.itemTitle.querySelector(glyphSelector)
           : target.tab.itemTitle;
-        expect(sourceTarget).not.toBeNull();
-        expect(dropTarget).not.toBeNull();
+        assert.notEqual(sourceTarget, null);
+        assert.notEqual(dropTarget, null);
         const [dragStart] = buildDragEvents(sourceTarget, dropTarget);
         sourceTarget.dispatchEvent(dragStart);
         const offer = lumine.workspaceDrops.inspect(dragStart.dataTransfer);
         const serialized = JSON.parse(dragStart.dataTransfer.getData(offer.type));
         const payload = lumine.workspaceDrops.read(dragStart.dataTransfer);
-        expect(serialized).toEqual(payload);
-        expect(payload.kind).toBe("pane-item");
-        expect(payload.effect).toBe("move");
-        expect(payload.source).toEqual({
+        assert.deepEqual(serialized, payload);
+        assert.equal(payload.kind, "pane-item");
+        assert.equal(payload.effect, "move");
+        assert.deepEqual(payload.source, {
           windowId: lumine.window.getId(),
           paneId: pane.id,
           onlyItem: false,
         });
-        expect(payload.allowedLocations).toContain(location);
+        assert.ok(payload.allowedLocations.includes(location));
         const session = lumine.workspaceDrops.getSession(payload.token);
-        expect(session.item).toBe(source.item);
-        expect(session.pane).toBe(pane);
-        expect(session.scope).toBe(main.transferScope);
+        assert.equal(session.item, source.item);
+        assert.equal(session.pane, pane);
+        assert.equal(session.scope, main.transferScope);
         resources.push({ dispose: () => main.transferScope.release(payload.token) });
 
         const bounds = target.tab.element.getBoundingClientRect();
@@ -216,10 +224,10 @@ describe("dock tab icon presentation", () => {
           clientY: bounds.top + bounds.height / 2,
         };
         const iconBounds = dropTarget.getBoundingClientRect();
-        expect(coordinates.clientX).toBeGreaterThanOrEqual(iconBounds.left);
-        expect(coordinates.clientX).toBeLessThanOrEqual(iconBounds.right);
-        expect(coordinates.clientY).toBeGreaterThanOrEqual(iconBounds.top);
-        expect(coordinates.clientY).toBeLessThanOrEqual(iconBounds.bottom);
+        assert.ok(coordinates.clientX >= iconBounds.left);
+        assert.ok(coordinates.clientX <= iconBounds.right);
+        assert.ok(coordinates.clientY >= iconBounds.top);
+        assert.ok(coordinates.clientY <= iconBounds.bottom);
         const dragOver = buildDragEvent(
           "dragover",
           dropTarget,
@@ -227,29 +235,33 @@ describe("dock tab icon presentation", () => {
           coordinates,
         );
         dropTarget.dispatchEvent(dragOver);
-        expect(dragOver.defaultPrevented).toBeTrue();
-        expect(dragOver.dataTransfer.dropEffect).toBe("move");
-        expect(bar.element.querySelector(".placeholder")).not.toBeNull();
+        assert.equal(dragOver.defaultPrevented, true);
+        assert.equal(dragOver.dataTransfer.dropEffect, "move");
+        assert.notEqual(bar.element.querySelector(".placeholder"), null);
         const drop = buildDragEvent("drop", dropTarget, dragStart.dataTransfer, coordinates);
         dropTarget.dispatchEvent(drop);
         await flushMicrotasks();
         sourceTarget.dispatchEvent(buildDragEvent("dragend", sourceTarget, dragStart.dataTransfer));
-        expect(drop.defaultPrevented).toBeTrue();
-        expect(lumine.workspaceDrops.getSession(payload.token)).toBeUndefined();
-        expect(bar.element.querySelector(".placeholder")).toBeNull();
-        expect(pane.getItems()).toEqual(expectedItems);
-        expect(bar.tabs.map((tab) => tab.item)).toEqual(expectedItems);
-        expect(
+        assert.equal(drop.defaultPrevented, true);
+        assert.equal(lumine.workspaceDrops.getSession(payload.token), undefined);
+        assert.equal(bar.element.querySelector(".placeholder"), null);
+        assert.deepEqual(pane.getItems(), expectedItems);
+        assert.deepEqual(
+          bar.tabs.map((tab) => tab.item),
+          expectedItems,
+        );
+        assert.deepEqual(
           Array.from(bar.element.querySelectorAll(":scope > .tab"), (tab) => tab.item),
-        ).toEqual(expectedItems);
-        expect(pane.getActiveItem()).toBe(source.item);
-        expect(bar.tabForItem(source.item)).toBe(source.tab);
-        expect(source.tab.element.classList.contains("is-dragging")).toBeFalse();
+          expectedItems,
+        );
+        assert.equal(pane.getActiveItem(), source.item);
+        assert.equal(bar.tabForItem(source.item), source.tab);
+        assert.equal(source.tab.element.classList.contains("is-dragging"), false);
       }
 
       await drag(first, third, true, [second.item, third.item, first.item]);
       await drag(first, second, false, [first.item, second.item, third.item]);
-      expect(performDrop).toHaveBeenCalledTimes(2);
+      assert.equal(performDrop.mock.callCount(), 2);
     });
   }
 
@@ -258,18 +270,18 @@ describe("dock tab icon presentation", () => {
     lumine.config.set("tabs.dockTabsMode", "icons");
     const dock = addItem("bottom", "Output", { iconName: "tools" });
     const center = addItem("center", "Document", { iconName: "tools" });
-    expect(dock.tab.itemTitle.classList.contains("hide-icon")).toBeFalse();
-    expect(center.tab.itemTitle.classList.contains("hide-icon")).toBeTrue();
+    assert.equal(dock.tab.itemTitle.classList.contains("hide-icon"), false);
+    assert.equal(center.tab.itemTitle.classList.contains("hide-icon"), true);
 
     dock.item.setIconName("flame");
-    expect(dock.tab.itemTitle.classList.contains("icon-flame")).toBeTrue();
-    expect(dock.tab.itemTitle.classList.contains("icon-tools")).toBeFalse();
-    expect(dock.tab.itemTitle.classList.contains("hide-icon")).toBeFalse();
+    assert.equal(dock.tab.itemTitle.classList.contains("icon-flame"), true);
+    assert.equal(dock.tab.itemTitle.classList.contains("icon-tools"), false);
+    assert.equal(dock.tab.itemTitle.classList.contains("hide-icon"), false);
 
     lumine.config.set("tabs.dockTabsMode", "titles");
-    expect(dock.tab.itemTitle.classList.contains("hide-icon")).toBeTrue();
+    assert.equal(dock.tab.itemTitle.classList.contains("hide-icon"), true);
     lumine.config.set("tabs.showIcons", true);
-    expect(dock.tab.itemTitle.classList.contains("hide-icon")).toBeFalse();
+    assert.equal(dock.tab.itemTitle.classList.contains("hide-icon"), false);
   });
 
   for (const [kind, descriptor, glyphSelector] of [
@@ -283,23 +295,23 @@ describe("dock tab icon presentation", () => {
           iconFor: descriptor,
         }),
       );
-      const filePath = path.join(__dirname, "fixtures", "sample.js");
+      const filePath = path.join(__dirname, "../../spec", "fixtures", "sample.js");
       const first = addItem("right", "Results", { parent: "first", filePath });
       const second = addItem("right", "Results", { parent: "second" });
       const glyph = first.tab.itemTitle.querySelector(glyphSelector);
-      expect(glyph).not.toBeNull();
-      expect(first.tab.element.title).toBe(`first/Results\n${filePath}`);
-      expect(second.tab.element.title).toBe("second/Results");
-      expect(first.tab.element.getAttribute("aria-label")).toBe("first/Results");
+      assert.notEqual(glyph, null);
+      assert.equal(first.tab.element.title, `first/Results\n${filePath}`);
+      assert.equal(second.tab.element.title, "second/Results");
+      assert.equal(first.tab.element.getAttribute("aria-label"), "first/Results");
 
       second.item.rename("Diagnostics");
 
-      expect(first.tab.element.title).toBe(`Results\n${filePath}`);
-      expect(first.tab.element.getAttribute("aria-label")).toBe("Results");
-      expect(first.tab.itemTitle.querySelector(".tab-label").textContent).toBe("Results");
-      expect(first.tab.itemTitle.querySelector(glyphSelector)).toBe(glyph);
-      expect(second.tab.element.title).toBe("Diagnostics");
-      expect(second.tab.element.getAttribute("aria-label")).toBe("Diagnostics");
+      assert.equal(first.tab.element.title, `Results\n${filePath}`);
+      assert.equal(first.tab.element.getAttribute("aria-label"), "Results");
+      assert.equal(first.tab.itemTitle.querySelector(".tab-label").textContent, "Results");
+      assert.equal(first.tab.itemTitle.querySelector(glyphSelector), glyph);
+      assert.equal(second.tab.element.title, "Diagnostics");
+      assert.equal(second.tab.element.getAttribute("aria-label"), "Diagnostics");
     });
   }
 
@@ -307,18 +319,18 @@ describe("dock tab icon presentation", () => {
     lumine.config.set("tabs.dockTabsMode", "icons");
     lumine.config.set("tabs.showIcons", false);
     const { item, tab } = addItem("bottom", "Unnamed view");
-    expect(tab.itemTitle.classList.contains("icon")).toBeFalse();
+    assert.equal(tab.itemTitle.classList.contains("icon"), false);
     const fallback = getComputedStyle(tab.itemTitle, "::before");
-    expect(["none", "normal", '""']).not.toContain(fallback.content);
-    expect(fallback.display).not.toBe("none");
-    expect(getComputedStyle(tab.itemTitle.querySelector(".tab-label")).display).toBe("none");
-    expect(getComputedStyle(tab.element.querySelector(".close-icon")).display).toBe("none");
+    assert.ok(!["none", "normal", '""'].includes(fallback.content));
+    assert.notEqual(fallback.display, "none");
+    assert.equal(getComputedStyle(tab.itemTitle.querySelector(".tab-label")).display, "none");
+    assert.equal(getComputedStyle(tab.element.querySelector(".close-icon")).display, "none");
 
     for (const state of ["modified", "conflicted", "removed"]) {
       item.setFileState(state);
       tab.element.classList.add("is-hovered");
-      expect(getComputedStyle(tab.statusIcon).display).not.toBe("none");
-      expect(getComputedStyle(tab.statusIcon).visibility).toBe("visible");
+      assert.notEqual(getComputedStyle(tab.statusIcon).display, "none");
+      assert.equal(getComputedStyle(tab.statusIcon).visibility, "visible");
       tab.element.classList.remove("is-hovered");
     }
   });
@@ -351,24 +363,28 @@ describe("dock tab icon presentation", () => {
       first.pane.activateItem(first.item);
       await waitForFrames(() => true);
       const width = first.tab.element.getBoundingClientRect().width;
-      expect(width).toBeGreaterThanOrEqual(32);
-      expect(width).toBeLessThan(60);
-      expect(second.tab.element.getBoundingClientRect().width).toBeCloseTo(width, 0);
-      expect(getComputedStyle(first.tab.element, "::before").display).toBe("none");
-      expect(getComputedStyle(first.tab.itemTitle).marginTop).toBe("0px");
-      expect(getComputedStyle(first.tab.itemTitle).marginBottom).toBe("0px");
-      expect(getComputedStyle(first.tab.itemTitle).borderRadius).toBe("0px");
-      expect(first.tab.itemTitle.getBoundingClientRect().height).toBeCloseTo(
-        first.tab.element.getBoundingClientRect().height,
-        0,
+      assert.ok(width >= 32);
+      assert.ok(width < 60);
+      assert.ok(isCloseTo(second.tab.element.getBoundingClientRect().width, width, 0));
+      assert.equal(getComputedStyle(first.tab.element, "::before").display, "none");
+      assert.equal(getComputedStyle(first.tab.itemTitle).marginTop, "0px");
+      assert.equal(getComputedStyle(first.tab.itemTitle).marginBottom, "0px");
+      assert.equal(getComputedStyle(first.tab.itemTitle).borderRadius, "0px");
+      assert.ok(
+        isCloseTo(
+          first.tab.itemTitle.getBoundingClientRect().height,
+          first.tab.element.getBoundingClientRect().height,
+          0,
+        ),
       );
       first.pane.activateItem(second.item);
-      expect(second.tab.element.getBoundingClientRect().width).toBeCloseTo(width, 0);
+      assert.ok(isCloseTo(second.tab.element.getBoundingClientRect().width, width, 0));
     }
     lumine.config.set("tabs.dockTabsMode", "titles");
     await waitForFrames(() => first.tab.element.getBoundingClientRect().width > 60);
-    expect(first.tab.element.getBoundingClientRect().width).toBeGreaterThan(60);
-    expect(getComputedStyle(first.tab.itemTitle.querySelector(".tab-label")).display).not.toBe(
+    assert.ok(first.tab.element.getBoundingClientRect().width > 60);
+    assert.notEqual(
+      getComputedStyle(first.tab.itemTitle.querySelector(".tab-label")).display,
       "none",
     );
   });
@@ -384,18 +400,18 @@ describe("dock tab icon presentation", () => {
     mouse(middle.tab.itemTitle, "mousedown");
     mouse(middle.tab.itemTitle, "mouseup");
     mouse(middle.tab.itemTitle, "click");
-    expect(middle.pane.getActiveItem()).toBe(middle.item);
+    assert.equal(middle.pane.getActiveItem(), middle.item);
 
     mouse(middle.tab.itemTitle, "auxclick", 1);
     await flushMicrotasks();
-    expect(middle.pane.getItems()).not.toContain(middle.item);
-    expect(permanent.pane.getItems()).toContain(permanent.item);
-    expect(lumine.commands.canDispatch(permanent.tab.itemTitle, "tabs:close-tab")).toBeFalse();
+    assert.ok(!middle.pane.getItems().includes(middle.item));
+    assert.ok(permanent.pane.getItems().includes(permanent.item));
+    assert.equal(lumine.commands.canDispatch(permanent.tab.itemTitle, "tabs:close-tab"), false);
 
     const rows = lumine.contextMenu.templateForElement(context.tab.itemTitle);
-    expect(rows.find((row) => row.label === "Close Tab")?.command).toBe("tabs:close-tab");
+    assert.equal(rows.find((row) => row.label === "Close Tab")?.command, "tabs:close-tab");
     await lumine.commands.dispatch(context.tab.itemTitle, "tabs:close-tab");
     await flushMicrotasks();
-    expect(context.pane.getItems()).toEqual([permanent.item]);
+    assert.deepEqual(context.pane.getItems(), [permanent.item]);
   });
 });

@@ -30,14 +30,14 @@ jobs:
         run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - name: Install dependencies
         run: npm ci --ignore-scripts
+      - name: Run unit tests
+        run: npm run test:unit
       - name: Lint
         run: npm run lint
       - name: Check formatting
         run: npm run format:check
 
   integration:
-    # Run the Jasmine spec suite inside a real Lumine build; the specs exercise
-    # the editor runtime (text editors, config, and service wiring).
     name: Lumine integration specs on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -45,8 +45,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    env:
-      LUMINE_JASMINE_REPORTER: list
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,13 +81,13 @@ jobs:
       - name: Rebuild native modules for Electron
         working-directory: lumine
         run: npm run build
-      - name: Run the Jasmine spec suite with a virtual display
+      - name: Run node:test in the editor with a virtual display
         if: runner.os == 'Linux'
         working-directory: lumine
         timeout-minutes: 20
-        run: xvfb-run --auto-servernum npm start -- --test ../tabs/spec
-      - name: Run the Jasmine spec suite
+        run: xvfb-run --auto-servernum node script/test-renderer.js ../tabs/test/integration
+      - name: Run node:test in the editor
         if: runner.os != 'Linux'
         working-directory: lumine
         timeout-minutes: 20
-        run: npm start -- --test ../tabs/spec
+        run: node script/test-renderer.js ../tabs/test/integration

@@ -59,7 +59,6 @@ const buildMouseEvent = (type, target, param) => {
       return target;
     },
   });
-  spyOn(event, "preventDefault").and.callThrough();
   return event;
 };
 

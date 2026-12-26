@@ -1,7 +1,9 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 const { Emitter } = require("lumine");
 
-const packageRoot = path.join(__dirname, "..");
+const packageRoot = path.join(__dirname, "../..");
 
 describe("tab title groups", () => {
   let pane, bar, items;
@@ -48,13 +50,13 @@ describe("tab title groups", () => {
   it("restores the short title when a rename dissolves a collision", () => {
     const first = addItem("same.txt", "a");
     const second = addItem("same.txt", "b");
-    expect(titleFor(first)).toBe("a/same.txt");
-    expect(titleFor(second)).toBe("b/same.txt");
+    assert.equal(titleFor(first), "a/same.txt");
+    assert.equal(titleFor(second), "b/same.txt");
 
     second.rename("renamed.txt");
 
-    expect(titleFor(first)).toBe("same.txt");
-    expect(titleFor(second)).toBe("renamed.txt");
+    assert.equal(titleFor(first), "same.txt");
+    assert.equal(titleFor(second), "renamed.txt");
   });
 
   it("updates both groups when a rename changes which title collides", () => {
@@ -64,25 +66,25 @@ describe("tab title groups", () => {
 
     renamed.rename("other.txt");
 
-    expect(titleFor(first)).toBe("same.txt");
-    expect(titleFor(renamed)).toBe("b/other.txt");
-    expect(titleFor(destination)).toBe("c/other.txt");
+    assert.equal(titleFor(first), "same.txt");
+    assert.equal(titleFor(renamed), "b/other.txt");
+    assert.equal(titleFor(destination), "c/other.txt");
   });
 
-  it("leaves unrelated labels alone while opening, renaming, reordering and closing tabs", async () => {
+  it("leaves unrelated labels alone while opening, renaming, reordering and closing tabs", async (t) => {
     const first = addItem("same.txt", "a");
     const untouched = addItem("untouched.txt", "b");
-    const read = spyOn(untouched, "getTitle").and.callThrough();
-    const write = spyOn(bar.tabForItem(untouched), "updateTitle").and.callThrough();
+    const read = t.mock.method(untouched, "getTitle");
+    const write = t.mock.method(bar.tabForItem(untouched), "updateTitle");
     const others = Array.from({ length: 40 }, (_, i) => addItem("file-" + i, "other"));
     const moved = others.at(-1);
     moved.rename("same.txt");
     pane.moveItem(moved, 0);
-    expect(titleFor(first)).toBe("a/same.txt");
-    expect(titleFor(moved)).toBe("other/same.txt");
+    assert.equal(titleFor(first), "a/same.txt");
+    assert.equal(titleFor(moved), "other/same.txt");
     await pane.destroyItem(moved);
-    expect(titleFor(first)).toBe("same.txt");
-    expect(read).not.toHaveBeenCalled();
-    expect(write).not.toHaveBeenCalled();
+    assert.equal(titleFor(first), "same.txt");
+    assert.equal(read.mock.callCount(), 0);
+    assert.equal(write.mock.callCount(), 0);
   });
 });

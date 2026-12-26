@@ -1,10 +1,12 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("pending tab close operations", () => {
   let main, pane, bar, first, second, releaseClose, listener;
 
   beforeEach(async () => {
-    main = (await lumine.packages.activatePackage(path.join(__dirname, ".."))).mainModule;
+    main = (await lumine.packages.activatePackage(path.join(__dirname, "../.."))).mainModule;
     first = await lumine.workspace.open();
     pane = lumine.workspace.paneForItem(first);
     second = lumine.workspace.buildTextEditor();
@@ -35,11 +37,11 @@ describe("pending tab close operations", () => {
     await lumine.packages.deactivatePackage("tabs");
     releaseClose();
 
-    expect(await closing).toBe(false);
-    expect(pane.getItems()).toEqual([first, second]);
-    expect(first.isDestroyed()).toBe(false);
-    expect(second.isDestroyed()).toBe(false);
-    expect(requested).toEqual([first]);
+    assert.equal(await closing, false);
+    assert.deepEqual(pane.getItems(), [first, second]);
+    assert.equal(first.isDestroyed(), false);
+    assert.equal(second.isDestroyed(), false);
+    assert.deepEqual(requested, [first]);
   });
 
   it("does not close an item that moved to another pane while the close was pending", async () => {
@@ -52,10 +54,10 @@ describe("pending tab close operations", () => {
     pane.moveItemToPane(first, destination, 0);
     releaseClose();
 
-    expect(await closing).toBe(false);
-    expect(pane.getItems()).toEqual([second]);
-    expect(destination.getItems()).toEqual([first, destinationItem]);
-    expect(first.isDestroyed()).toBe(false);
-    expect(requested).toEqual([first]);
+    assert.equal(await closing, false);
+    assert.deepEqual(pane.getItems(), [second]);
+    assert.deepEqual(destination.getItems(), [first, destinationItem]);
+    assert.equal(first.isDestroyed(), false);
+    assert.deepEqual(requested, [first]);
   });
 });

@@ -1,6 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
-const packageRoot = path.join(__dirname, "..");
+const packageRoot = path.join(__dirname, "../..");
 
 describe("tab activation across panes", () => {
   let center, main, leftPane, rightPane, leftEditor, previousEditor, chosenEditor, bar;
@@ -27,7 +29,7 @@ describe("tab activation across panes", () => {
   }
 
   function prepareLocalDrop(sourcePane, item, targetPane, allowedLocations = ["center"]) {
-    const TabDropProvider = require("../lib/tab-drop-provider");
+    const TabDropProvider = require("../../lib/tab-drop-provider");
     const provider = new TabDropProvider(main.transferScope);
     item.getAllowedLocations = () => allowedLocations;
     const descriptor = main.transferScope.createTransfer(sourcePane, item);
@@ -43,7 +45,7 @@ describe("tab activation across panes", () => {
     const workspaceElement = lumine.workspace.getElement();
     workspaceElement.style.width = "800px";
     workspaceElement.style.height = "400px";
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
     main = (await lumine.packages.activatePackage(packageRoot)).mainModule;
     leftEditor = await lumine.workspace.open();
     leftPane = lumine.workspace.paneForItem(leftEditor);
@@ -65,27 +67,27 @@ describe("tab activation across panes", () => {
       const target = bar.tabForItem(chosenEditor).itemTitle;
       const down = await press(target, { button: 0 }, focusBar);
 
-      expect(rightPane.getActiveItem() === chosenEditor).toBe(true);
-      expect(center.getActivePaneItem() === chosenEditor).toBe(true);
-      expect(changedItemIds()).toEqual([chosenEditor.id]);
-      expect(down.defaultPrevented).toBe(false);
+      assert.equal(rightPane.getActiveItem() === chosenEditor, true);
+      assert.equal(center.getActivePaneItem() === chosenEditor, true);
+      assert.deepEqual(changedItemIds(), [chosenEditor.id]);
+      assert.equal(down.defaultPrevented, false);
 
       release(target, { button: 0 });
       await waitForFrames(() => true);
-      expect(changedItemIds()).toEqual([chosenEditor.id]);
-      expect(lumine.views.getView(chosenEditor).contains(document.activeElement)).toBe(true);
+      assert.deepEqual(changedItemIds(), [chosenEditor.id]);
+      assert.equal(lumine.views.getView(chosenEditor).contains(document.activeElement), true);
     });
   }
 
   it("focuses an inactive pane's already selected tab once", async () => {
     const target = bar.tabForItem(previousEditor).itemTitle;
     await press(target, { button: 0 }, true);
-    expect(changedItemIds()).toEqual([previousEditor.id]);
+    assert.deepEqual(changedItemIds(), [previousEditor.id]);
 
     release(target, { button: 0 });
     await waitForFrames(() => true);
-    expect(changedItemIds()).toEqual([previousEditor.id]);
-    expect(lumine.views.getView(previousEditor).contains(document.activeElement)).toBe(true);
+    assert.deepEqual(changedItemIds(), [previousEditor.id]);
+    assert.equal(lumine.views.getView(previousEditor).contains(document.activeElement), true);
   });
 
   it("selects another tab in the active pane before mouse release", async () => {
@@ -93,13 +95,13 @@ describe("tab activation across panes", () => {
     changes.length = 0;
     const target = bar.tabForItem(chosenEditor).itemTitle;
     await press(target, { button: 0 }, true);
-    expect(rightPane.getActiveItem() === chosenEditor).toBe(true);
-    expect(changedItemIds()).toEqual([chosenEditor.id]);
+    assert.equal(rightPane.getActiveItem() === chosenEditor, true);
+    assert.deepEqual(changedItemIds(), [chosenEditor.id]);
 
     release(target, { button: 0 });
     await waitForFrames(() => true);
-    expect(changedItemIds()).toEqual([chosenEditor.id]);
-    expect(lumine.views.getView(chosenEditor).contains(document.activeElement)).toBe(true);
+    assert.deepEqual(changedItemIds(), [chosenEditor.id]);
+    assert.equal(lumine.views.getView(chosenEditor).contains(document.activeElement), true);
   });
 
   it("keeps the active pane's selected tab and restores its editor focus", async () => {
@@ -110,9 +112,9 @@ describe("tab activation across panes", () => {
     release(target, { button: 0 });
     await waitForFrames(() => true);
 
-    expect(changes).toEqual([]);
-    expect(rightPane.getActiveItem()).toBe(previousEditor);
-    expect(lumine.views.getView(previousEditor).contains(document.activeElement)).toBe(true);
+    assert.deepEqual(changes, []);
+    assert.equal(rightPane.getActiveItem(), previousEditor);
+    assert.equal(lumine.views.getView(previousEditor).contains(document.activeElement), true);
   });
 
   it("publishes only the moved tab when its source pane selects a fallback", async () => {
@@ -131,14 +133,14 @@ describe("tab activation across panes", () => {
       prepared,
     );
 
-    expect(result.item).toBe(chosenEditor);
-    expect(result.pane).toBe(leftPane);
-    expect(rightPane.getActiveItem()).toBe(previousEditor);
-    expect(leftPane.getActiveItem()).toBe(chosenEditor);
-    expect(center.getActivePane()).toBe(leftPane);
-    expect(changedItemIds()).toEqual([chosenEditor.id]);
-    expect(lumine.workspaceDrops.getSession(token)).toBeUndefined();
-    expect(lumine.views.getView(chosenEditor).contains(document.activeElement)).toBe(true);
+    assert.equal(result.item, chosenEditor);
+    assert.equal(result.pane, leftPane);
+    assert.equal(rightPane.getActiveItem(), previousEditor);
+    assert.equal(leftPane.getActiveItem(), chosenEditor);
+    assert.equal(center.getActivePane(), leftPane);
+    assert.deepEqual(changedItemIds(), [chosenEditor.id]);
+    assert.equal(lumine.workspaceDrops.getSession(token), undefined);
+    assert.equal(lumine.views.getView(chosenEditor).contains(document.activeElement), true);
   });
 
   it("publishes only the moved tab when resolving the drop creates a split", async () => {
@@ -159,12 +161,12 @@ describe("tab activation across panes", () => {
       prepared,
     );
 
-    expect(rightPane.getActiveItem()).toBe(previousEditor);
-    expect(leftPane.getActiveItem()).toBe(leftEditor);
-    expect(destinationPane.getActiveItem()).toBe(chosenEditor);
-    expect(center.getActivePane()).toBe(destinationPane);
-    expect(changedItemIds()).toEqual([chosenEditor.id]);
-    expect(lumine.views.getView(chosenEditor).contains(document.activeElement)).toBe(true);
+    assert.equal(rightPane.getActiveItem(), previousEditor);
+    assert.equal(leftPane.getActiveItem(), leftEditor);
+    assert.equal(destinationPane.getActiveItem(), chosenEditor);
+    assert.equal(center.getActivePane(), destinationPane);
+    assert.deepEqual(changedItemIds(), [chosenEditor.id]);
+    assert.equal(lumine.views.getView(chosenEditor).contains(document.activeElement), true);
   });
 
   it("publishes the dock destination before the center reports its source fallback", async () => {
@@ -205,11 +207,11 @@ describe("tab activation across panes", () => {
         prepared,
       );
 
-      expect(lumine.workspace.getActivePane()).toBe(destinationPane);
-      expect(destinationPane.getActiveItem()).toBe(chosenEditor);
-      expect(rightPane.getActiveItem()).toBe(previousEditor);
-      expect(changedItemIds()).toEqual([previousEditor.id]);
-      expect(observations).toEqual([
+      assert.equal(lumine.workspace.getActivePane(), destinationPane);
+      assert.equal(destinationPane.getActiveItem(), chosenEditor);
+      assert.equal(rightPane.getActiveItem(), previousEditor);
+      assert.deepEqual(changedItemIds(), [previousEditor.id]);
+      assert.deepEqual(observations, [
         { origin: "workspace", item: chosenEditor.id, workspaceItem: chosenEditor.id },
         { origin: "center", item: previousEditor.id, workspaceItem: chosenEditor.id },
       ]);
@@ -259,13 +261,13 @@ describe("tab activation across panes", () => {
         prepared,
       );
 
-      expect(sourcePane.isDestroyed()).toBe(true);
-      expect(sourceDock.getActivePane()).toBe(siblingPane);
-      expect(siblingPane.getActiveItem()).toBe(siblingEditor);
-      expect(destinationPane.getActiveItem()).toBe(draggedEditor);
-      expect(lumine.workspace.getActivePane()).toBe(destinationPane);
-      expect(lumine.workspace.getActivePaneItem()).toBe(draggedEditor);
-      expect(workspaceChanges).toEqual([draggedEditor.id]);
+      assert.equal(sourcePane.isDestroyed(), true);
+      assert.equal(sourceDock.getActivePane(), siblingPane);
+      assert.equal(siblingPane.getActiveItem(), siblingEditor);
+      assert.equal(destinationPane.getActiveItem(), draggedEditor);
+      assert.equal(lumine.workspace.getActivePane(), destinationPane);
+      assert.equal(lumine.workspace.getActivePaneItem(), draggedEditor);
+      assert.deepEqual(workspaceChanges, [draggedEditor.id]);
     } finally {
       workspaceSubscription.dispose();
       lumine.config.set("core.destroyEmptyPanes", previousDestroyEmptyPanes);
@@ -286,19 +288,19 @@ describe("tab activation across panes", () => {
         ctrlKey: gesture === "ctrl-context",
       };
       await press(target, options, true);
-      expect(rightPane.getActiveItem()).toBe(previousEditor);
-      expect(changedItemIds()).toEqual([previousEditor.id]);
+      assert.equal(rightPane.getActiveItem(), previousEditor);
+      assert.deepEqual(changedItemIds(), [previousEditor.id]);
 
       release(target, options);
       if (gesture === "close" || gesture === "middle") {
         await waitForFrames(() => !rightPane.getItems().includes(chosenEditor));
-        expect(chosenEditor.isDestroyed()).toBe(true);
+        assert.equal(chosenEditor.isDestroyed(), true);
       } else {
-        expect(bar.interaction.contextTab.item).toBe(chosenEditor);
-        expect(rightPane.getItems()).toContain(chosenEditor);
+        assert.equal(bar.interaction.contextTab.item, chosenEditor);
+        assert.ok(rightPane.getItems().includes(chosenEditor));
       }
-      expect(rightPane.getActiveItem()).toBe(previousEditor);
-      expect(changedItemIds()).toEqual([previousEditor.id]);
+      assert.equal(rightPane.getActiveItem(), previousEditor);
+      assert.deepEqual(changedItemIds(), [previousEditor.id]);
     });
   }
 });

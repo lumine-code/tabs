@@ -1,10 +1,12 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
 describe("Tab persistence-marker CSS roles", () => {
   it("swaps persistence markers for the close button when pointer tracking recovers hover", () => {
     const sheet = lumine.styles.addStyleSheet(
-      fs.readFileSync(path.join(__dirname, "../styles/main.css"), "utf8"),
+      fs.readFileSync(path.join(__dirname, "../../styles/main.css"), "utf8"),
       { priority: 1000 },
     );
     const bar = document.createElement("ul");
@@ -15,18 +17,18 @@ describe("Tab persistence-marker CSS roles", () => {
     tab.innerHTML =
       '<span class="tab-status"></span><button type="button" class="close-icon" aria-label="Close tab"></button>';
     bar.appendChild(tab);
-    jasmine.attachToDOM(bar);
+    globalThis.attachToDOM(bar);
     try {
-      expect(tab.matches(":hover")).toBe(false);
+      assert.equal(tab.matches(":hover"), false);
       for (const state of ["modified", "conflicted", "removed"]) {
         tab.dataset.fileState = state;
         const marker = tab.querySelector(".tab-status");
         const close = tab.querySelector(".close-icon");
-        expect(getComputedStyle(marker).display).toBe("flex");
-        expect(getComputedStyle(close).opacity).toBe("0");
+        assert.equal(getComputedStyle(marker).display, "flex");
+        assert.equal(getComputedStyle(close).opacity, "0");
         tab.classList.add("is-hovered");
-        expect(getComputedStyle(marker).display).toBe("none");
-        expect(getComputedStyle(close).opacity).toBe("1");
+        assert.equal(getComputedStyle(marker).display, "none");
+        assert.equal(getComputedStyle(close).opacity, "1");
         tab.classList.remove("is-hovered");
       }
     } finally {
@@ -38,7 +40,7 @@ describe("Tab persistence-marker CSS roles", () => {
   it("keeps disk-state markers independent from Git title colors", () => {
     const sheets = [
       lumine.styles.addStyleSheet(
-        fs.readFileSync(path.join(__dirname, "../styles/main.css"), "utf8"),
+        fs.readFileSync(path.join(__dirname, "../../styles/main.css"), "utf8"),
         { priority: 1000 },
       ),
       lumine.styles.addStyleSheet(
@@ -77,11 +79,12 @@ describe("Tab persistence-marker CSS roles", () => {
         tab.style.pointerEvents = "none";
         tab.innerHTML = `<span class="title ${gitClass}">file.txt</span><span class="tab-status"></span>`;
         bar.appendChild(tab);
-        jasmine.attachToDOM(bar);
-        expect(getComputedStyle(tab.querySelector(".tab-status")).backgroundColor).toBe(
+        globalThis.attachToDOM(bar);
+        assert.equal(
+          getComputedStyle(tab.querySelector(".tab-status")).backgroundColor,
           markerColor,
         );
-        expect(getComputedStyle(tab.querySelector(".title")).color).toBe(titleColor);
+        assert.equal(getComputedStyle(tab.querySelector(".title")).color, titleColor);
       }
     } finally {
       for (const sheet of sheets) sheet.dispose();

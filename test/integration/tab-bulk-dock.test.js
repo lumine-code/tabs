@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("bulk tab closing in docks", () => {
@@ -12,7 +14,7 @@ describe("bulk tab closing in docks", () => {
   });
 
   beforeEach(async () => {
-    main = (await lumine.packages.activatePackage(path.join(__dirname, ".."))).mainModule;
+    main = (await lumine.packages.activatePackage(path.join(__dirname, "../.."))).mainModule;
     dockPane = lumine.workspace.getLeftDock().getActivePane();
     permanent = permanentItem();
     closable = lumine.workspace.buildTextEditor();
@@ -24,23 +26,24 @@ describe("bulk tab closing in docks", () => {
   afterEach(() => closeSubscription?.dispose());
 
   it("skips permanent dock tabs while closing the remaining tabs in that pane", async () => {
-    expect(await main.tabBarViews.get(dockPane).closeAllTabs()).toBe(true);
+    assert.equal(await main.tabBarViews.get(dockPane).closeAllTabs(), true);
 
-    expect(dockPane.getItems()).toEqual([permanent]);
-    expect(closable.isDestroyed()).toBe(true);
+    assert.deepEqual(dockPane.getItems(), [permanent]);
+    assert.equal(closable.isDestroyed(), true);
   });
 
   it("disables permanent dock closing and moves unsupported by a dock item", () => {
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     const bar = main.tabBarViews.get(dockPane);
     const target = bar.tabForItem(permanent).itemTitle;
-    expect(lumine.commands.canDispatch(target, "tabs:close-tab")).toBeFalse();
-    expect(lumine.commands.canDispatch(target, "tabs:close-all-tabs")).toBeTrue();
-    expect(lumine.commands.canDispatch(target, "tabs:detach-tab")).toBeFalse();
-    expect(lumine.commands.canDispatch(target, "tabs:open-in-new-window")).toBeFalse();
-    expect(
+    assert.equal(lumine.commands.canDispatch(target, "tabs:close-tab"), false);
+    assert.equal(lumine.commands.canDispatch(target, "tabs:close-all-tabs"), true);
+    assert.equal(lumine.commands.canDispatch(target, "tabs:detach-tab"), false);
+    assert.equal(lumine.commands.canDispatch(target, "tabs:open-in-new-window"), false);
+    assert.equal(
       lumine.commands.canDispatch(bar.tabForItem(closable).itemTitle, "tabs:open-in-new-window"),
-    ).toBeFalse();
+      false,
+    );
   });
 
   it("continues through later docks when closing every tab in the workspace", async () => {
@@ -48,14 +51,14 @@ describe("bulk tab closing in docks", () => {
     const rightItem = lumine.workspace.buildTextEditor();
     rightItem.getAllowedLocations = () => ["right"];
     rightPane.addItem(rightItem);
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
 
     lumine.commands.dispatch(lumine.workspace.getElement(), "tabs:close-all-tabs-in-workspace");
     await flushMicrotasks();
 
-    expect(dockPane.getItems()).toEqual([permanent]);
-    expect(closable.isDestroyed()).toBe(true);
-    expect(rightItem.isDestroyed()).toBe(true);
+    assert.deepEqual(dockPane.getItems(), [permanent]);
+    assert.equal(closable.isDestroyed(), true);
+    assert.equal(rightItem.isDestroyed(), true);
   });
 
   it("still stops after a genuine close refusal following a permanent dock tab", async () => {
@@ -68,11 +71,11 @@ describe("bulk tab closing in docks", () => {
       if (item === closable) prevent();
     });
 
-    expect(await main.tabBarViews.get(dockPane).closeAllTabs()).toBe(false);
+    assert.equal(await main.tabBarViews.get(dockPane).closeAllTabs(), false);
 
-    expect(dockPane.getItems()).toEqual([permanent, closable, later]);
-    expect(requested).toEqual([closable]);
-    expect(later.isDestroyed()).toBe(false);
+    assert.deepEqual(dockPane.getItems(), [permanent, closable, later]);
+    assert.deepEqual(requested, [closable]);
+    assert.equal(later.isDestroyed(), false);
   });
 
   it("closes a center item even when it declares dock permanence", async () => {
@@ -80,8 +83,8 @@ describe("bulk tab closing in docks", () => {
     const item = permanentItem();
     pane.addItem(item);
 
-    expect(await main.tabBarViews.get(pane).closeAllTabs()).toBe(true);
+    assert.equal(await main.tabBarViews.get(pane).closeAllTabs(), true);
 
-    expect(pane.getItems()).toEqual([]);
+    assert.deepEqual(pane.getItems(), []);
   });
 });

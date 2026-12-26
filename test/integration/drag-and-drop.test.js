@@ -1,6 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 const temp = require("@lumine-code/fs-temp");
-const { buildDragEvent, buildDragEvents } = require("./event-helpers.js");
+const { buildDragEvent, buildDragEvents } = require("../../spec/event-helpers.js");
 
 describe("Tabs workspace drag-and-drop integration", () => {
   let directory, firstPath, secondPath, firstItem, secondItem, pane, paneElement, main;
@@ -20,7 +22,7 @@ describe("Tabs workspace drag-and-drop integration", () => {
   });
 
   const startRemoteDrop = (descriptor) => {
-    const TabDropProvider = require("../lib/tab-drop-provider");
+    const TabDropProvider = require("../../lib/tab-drop-provider");
     const provider = new TabDropProvider(main.transferScope);
     const prepared = provider.prepareDrop({ descriptor, pane });
     return provider.perform(
@@ -32,7 +34,7 @@ describe("Tabs workspace drag-and-drop integration", () => {
   const dispatchDrag = (source, target, { x = 50, y = 50, pageX = x } = {}) => {
     const [dragStart] = buildDragEvents(source, target);
     source.dispatchEvent(dragStart);
-    expect(lumine.workspaceDrops.inspect(dragStart.dataTransfer)?.kind).toBe("pane-item");
+    assert.equal(lumine.workspaceDrops.inspect(dragStart.dataTransfer)?.kind, "pane-item");
     const dragOver = buildDragEvent("dragover", target, dragStart.dataTransfer, {
       clientX: x,
       clientY: y,
@@ -57,7 +59,7 @@ describe("Tabs workspace drag-and-drop integration", () => {
     pane = lumine.workspace.getActivePane();
     paneElement = pane.getElement();
     main = (await lumine.packages.activatePackage("tabs")).mainModule;
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
   });
 
   afterEach(async () => {
@@ -65,22 +67,23 @@ describe("Tabs workspace drag-and-drop integration", () => {
     lumine.workspaceDrops.clearActiveClaim();
   });
 
-  it("reorders a tab through the registered tab-bar target", async () => {
+  it("reorders a tab through the registered tab-bar target", async (t) => {
     const source = tabForItem(firstItem);
     const target = tabForItem(secondItem);
-    spyOn(target, "getBoundingClientRect").and.returnValue({ left: 100, width: 100 });
+    const returnValue = { left: 100, width: 100 };
+    t.mock.method(target, "getBoundingClientRect", () => returnValue);
 
     const events = dispatchDrag(source, target, { x: 190, y: 10, pageX: 190 });
-    expect(events.dragOver.defaultPrevented).toBe(true);
+    assert.equal(events.dragOver.defaultPrevented, true);
     await conditionPromise(() => pane.getItems()[1] === firstItem);
 
-    expect(events.dragOver.defaultPrevented).toBe(true);
-    expect(events.dragOver.dataTransfer.dropEffect).toBe("move");
-    expect(pane.getItems()).toEqual([secondItem, firstItem]);
-    expect(pane.getActiveItem()).toBe(firstItem);
+    assert.equal(events.dragOver.defaultPrevented, true);
+    assert.equal(events.dragOver.dataTransfer.dropEffect, "move");
+    assert.deepEqual(pane.getItems(), [secondItem, firstItem]);
+    assert.equal(pane.getActiveItem(), firstItem);
   });
 
-  it("writes the text editor selections and scroll position into the transfer", () => {
+  it("writes the text editor selections and scroll position into the transfer", (t) => {
     firstItem.setText("first line\nsecond line\nthird line");
     firstItem.setSelectedBufferRange(
       [
@@ -93,46 +96,45 @@ describe("Tabs workspace drag-and-drop integration", () => {
       [2, 3],
       [2, 3],
     ]);
-    spyOn(firstItem, "getScrollTopRow").and.returnValue(12);
-    spyOn(firstItem, "getScrollLeftColumn").and.returnValue(7);
-    spyOn(firstItem.getElement().component, "captureScrollAnchor").and.returnValue({
+    t.mock.method(firstItem, "getScrollTopRow", () => 12);
+    t.mock.method(firstItem, "getScrollLeftColumn", () => 7);
+    const returnValue = {
       type: "row",
       bufferPosition: [2, 3],
       offset: -4.5,
-    });
+    };
+    t.mock.method(firstItem.getElement().component, "captureScrollAnchor", () => returnValue);
 
     const source = tabForItem(firstItem);
     const [dragStart] = buildDragEvents(source, source);
     source.dispatchEvent(dragStart);
     const descriptor = lumine.workspaceDrops.read(dragStart.dataTransfer);
 
-    expect(descriptor.items[0].textEditorState).toEqual(
-      jasmine.objectContaining({
-        selections: [
-          {
-            range: [
-              [0, 1],
-              [0, 5],
-            ],
-            reversed: true,
-          },
-          {
-            range: [
-              [2, 3],
-              [2, 3],
-            ],
-            reversed: false,
-          },
-        ],
-        scrollTopRow: 12,
-        scrollLeftColumn: 7,
-        scrollAnchor: {
-          type: "row",
-          bufferPosition: [2, 3],
-          offset: -4.5,
+    assert.partialDeepStrictEqual(descriptor.items[0].textEditorState, {
+      selections: [
+        {
+          range: [
+            [0, 1],
+            [0, 5],
+          ],
+          reversed: true,
         },
-      }),
-    );
+        {
+          range: [
+            [2, 3],
+            [2, 3],
+          ],
+          reversed: false,
+        },
+      ],
+      scrollTopRow: 12,
+      scrollLeftColumn: 7,
+      scrollAnchor: {
+        type: "row",
+        bufferPosition: [2, 3],
+        offset: -4.5,
+      },
+    });
   });
 
   it("advertises only the default location when an item has no allowed-locations hook", async () => {
@@ -151,7 +153,9 @@ describe("Tabs workspace drag-and-drop integration", () => {
 
     tab.dispatchEvent(dragStart);
 
-    expect(lumine.workspaceDrops.read(dragStart.dataTransfer).allowedLocations).toEqual(["right"]);
+    assert.deepEqual(lumine.workspaceDrops.read(dragStart.dataTransfer).allowedLocations, [
+      "right",
+    ]);
   });
 
   it("preserves an item's explicit allowed locations in the transfer", async () => {
@@ -171,110 +175,128 @@ describe("Tabs workspace drag-and-drop integration", () => {
 
     tab.dispatchEvent(dragStart);
 
-    expect(lumine.workspaceDrops.read(dragStart.dataTransfer).allowedLocations).toEqual([
+    assert.deepEqual(lumine.workspaceDrops.read(dragStart.dataTransfer).allowedLocations, [
       "right",
       "left",
     ]);
   });
 
-  it("rejects a remote move that would overwrite a dirty target editor", async () => {
+  it("rejects a remote move that would overwrite a dirty target editor", async (t) => {
     firstItem.setText("target draft");
     firstItem.setCursorBufferPosition([0, 5]);
     const targetState = firstItem.serializeViewState();
-    const commit = spyOn(lumine.workspaceDrops, "commit").and.resolveTo(true);
+    const commit = t.mock.method(lumine.workspaceDrops, "commit", async () => true);
 
-    await expectAsync(startRemoteDrop(remoteDescriptor(firstPath))).toBeRejected();
+    await assert.rejects(startRemoteDrop(remoteDescriptor(firstPath)));
 
-    expect(firstItem.getText()).toBe("target draft");
-    expect(firstItem.serializeViewState()).toEqual(targetState);
-    expect(pane.getItems()).toEqual([firstItem, secondItem]);
-    expect(pane.getActiveItem()).toBe(secondItem);
-    expect(commit).not.toHaveBeenCalled();
+    assert.equal(firstItem.getText(), "target draft");
+    assert.deepEqual(firstItem.serializeViewState(), targetState);
+    assert.deepEqual(pane.getItems(), [firstItem, secondItem]);
+    assert.equal(pane.getActiveItem(), secondItem);
+    assert.equal(commit.mock.callCount(), 0);
   });
 
-  it("discards a pending remote open when the tabs package is deactivated", async () => {
+  it("discards a pending remote open when the tabs package is deactivated", async (t) => {
     let finishOpen;
     const pendingOpen = new Promise((resolve) => (finishOpen = resolve));
     const stagedItem = lumine.workspace.buildTextEditor();
     // Delay item creation while the workspace still owns transfer staging.
-    const create = spyOn(lumine.workspace, "createItemForURI").and.returnValue(pendingOpen);
-    const commit = spyOn(lumine.workspaceDrops, "commit").and.resolveTo(true);
+    const create = t.mock.method(
+      lumine.workspace,
+      "createItemForURI",
+      ((value) => () => {
+        return value;
+      })(pendingOpen),
+    );
+    const commit = t.mock.method(lumine.workspaceDrops, "commit", async () => true);
     const outcome = startRemoteDrop(remoteDescriptor(""));
-    await conditionPromise(() => create.calls.count() === 1);
+    await conditionPromise(() => create.mock.callCount() === 1);
 
     await lumine.packages.deactivatePackage("tabs");
     finishOpen(stagedItem);
 
-    await expectAsync(outcome).toBeRejectedWithError("The pane item transfer was cancelled");
-    expect(stagedItem.isDestroyed()).toBe(true);
-    expect(pane.getItems()).toEqual([firstItem, secondItem]);
-    expect(pane.getActiveItem()).toBe(secondItem);
-    expect(commit).not.toHaveBeenCalled();
+    await assert.rejects(
+      outcome,
+      (error) => error instanceof Error && error.message === "The pane item transfer was cancelled",
+    );
+    assert.equal(stagedItem.isDestroyed(), true);
+    assert.deepEqual(pane.getItems(), [firstItem, secondItem]);
+    assert.equal(pane.getActiveItem(), secondItem);
+    assert.equal(commit.mock.callCount(), 0);
   });
 
-  it("retains an acknowledged remote move without focusing after package deactivation", async () => {
+  it("retains an acknowledged remote move without focusing after package deactivation", async (t) => {
     let finishCommit;
     const pendingCommit = new Promise((resolve) => (finishCommit = resolve));
-    const commit = spyOn(lumine.workspaceDrops, "commit").and.returnValue(pendingCommit);
-    const focus = spyOn(lumine.window, "focus").and.resolveTo();
+    const commit = t.mock.method(
+      lumine.workspaceDrops,
+      "commit",
+      ((value) => () => {
+        return value;
+      })(pendingCommit),
+    );
+    const focus = t.mock.method(lumine.window, "focus", async () => {});
     const outcome = startRemoteDrop(remoteDescriptor(""));
-    await conditionPromise(() => commit.calls.count() === 1);
+    await conditionPromise(() => commit.mock.callCount() === 1);
     const stagedItem = pane.getItems()[0];
-    expect(stagedItem.getText()).toBe("source draft");
+    assert.equal(stagedItem.getText(), "source draft");
 
     await lumine.packages.deactivatePackage("tabs");
     finishCommit(true);
     const result = await outcome;
 
-    expect(result.item).toBe(stagedItem);
-    expect(stagedItem.isDestroyed()).toBe(false);
-    expect(stagedItem.getText()).toBe("source draft");
-    expect(pane.getItems()).toContain(stagedItem);
-    expect(pane.getActiveItem()).toBe(secondItem);
-    expect(focus).not.toHaveBeenCalled();
+    assert.equal(result.item, stagedItem);
+    assert.equal(stagedItem.isDestroyed(), false);
+    assert.equal(stagedItem.getText(), "source draft");
+    assert.ok(pane.getItems().includes(stagedItem));
+    assert.equal(pane.getActiveItem(), secondItem);
+    assert.equal(focus.mock.callCount(), 0);
   });
 
-  it("moves a tab into the split selected by the core pane target", async () => {
+  it("moves a tab into the split selected by the core pane target", async (t) => {
     const source = tabForItem(firstItem);
     const itemViews = paneElement.querySelector(":scope > .item-views");
-    spyOn(itemViews, "getBoundingClientRect").and.returnValue({
+    const returnValue = {
       left: 0,
       top: 0,
       width: 100,
       height: 100,
-    });
+    };
+    t.mock.method(itemViews, "getBoundingClientRect", () => returnValue);
 
     const events = dispatchDrag(source, itemViews, { x: 80, y: 50 });
     await conditionPromise(() => lumine.workspace.getCenter().getPanes().length === 2);
     const targetPane = lumine.workspace.getActivePane();
 
-    expect(events.dragOver.defaultPrevented).toBe(true);
-    expect(targetPane).not.toBe(pane);
-    expect(targetPane.getItems()).toEqual([firstItem]);
-    expect(pane.getItems()).toEqual([secondItem]);
+    assert.equal(events.dragOver.defaultPrevented, true);
+    assert.notEqual(targetPane, pane);
+    assert.deepEqual(targetPane.getItems(), [firstItem]);
+    assert.deepEqual(pane.getItems(), [secondItem]);
   });
 
-  it("leaves tab order unchanged when a tab is dropped on its current pane center", async () => {
+  it("leaves tab order unchanged when a tab is dropped on its current pane center", async (t) => {
     const source = tabForItem(firstItem);
     const itemViews = paneElement.querySelector(":scope > .item-views");
-    spyOn(itemViews, "getBoundingClientRect").and.returnValue({
+    const returnValue = {
       left: 0,
       top: 0,
       width: 100,
       height: 100,
-    });
+    };
+    t.mock.method(itemViews, "getBoundingClientRect", () => returnValue);
 
     dispatchDrag(source, itemViews, { x: 50, y: 50 });
     await conditionPromise(() => lumine.workspaceDrops.activeClaim == null);
 
-    expect(pane.getItems()).toEqual([firstItem, secondItem]);
-    expect(pane.getActiveItem()).toBe(secondItem);
-    expect(lumine.workspace.getCenter().getPanes().length).toBe(1);
+    assert.deepEqual(pane.getItems(), [firstItem, secondItem]);
+    assert.equal(pane.getActiveItem(), secondItem);
+    assert.equal(lumine.workspace.getCenter().getPanes().length, 1);
   });
 
-  it("opens tree-view files at the tab-bar insertion index", async () => {
+  it("opens tree-view files at the tab-bar insertion index", async (t) => {
     const target = tabForItem(secondItem);
-    spyOn(target, "getBoundingClientRect").and.returnValue({ left: 100, width: 100 });
+    const returnValue = { left: 100, width: 100 };
+    t.mock.method(target, "getBoundingClientRect", () => returnValue);
     const thirdPath = path.join(directory, "third.txt");
     const fourthPath = path.join(directory, "fourth.txt");
     const [, drop] = buildDragEvents(document.createElement("div"), target);
@@ -295,16 +317,14 @@ describe("Tabs workspace drag-and-drop integration", () => {
     });
 
     target.dispatchEvent(dragOver);
-    expect(paneElement.querySelector(".tab-bar .placeholder")).not.toBeNull();
+    assert.notEqual(paneElement.querySelector(".tab-bar .placeholder"), null);
     target.dispatchEvent(drop);
     await conditionPromise(() => pane.getItems().length === 4);
 
-    expect(pane.getItems().map((item) => item.getPath())).toEqual([
-      firstPath,
-      thirdPath,
-      fourthPath,
-      secondPath,
-    ]);
-    expect(pane.getActiveItem().getPath()).toBe(fourthPath);
+    assert.deepEqual(
+      pane.getItems().map((item) => item.getPath()),
+      [firstPath, thirdPath, fourthPath, secondPath],
+    );
+    assert.equal(pane.getActiveItem().getPath(), fourthPath);
   });
 });

@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("focus after selecting dock tabs", () => {
@@ -38,11 +40,10 @@ describe("focus after selecting dock tabs", () => {
   }
 
   beforeEach(async () => {
-    jasmine.useRealClock();
-    main = (await lumine.packages.activatePackage(path.join(__dirname, ".."))).mainModule;
+    main = (await lumine.packages.activatePackage(path.join(__dirname, "../.."))).mainModule;
     const workspace = lumine.workspace.getElement();
     Object.assign(workspace.style, { width: "900px", height: "500px" });
-    jasmine.attachToDOM(workspace);
+    globalThis.attachToDOM(workspace);
     centerPane = lumine.workspace.getCenter().getActivePane();
     centerItem = buildItem("Center document");
     centerPane.addItem(centerItem);
@@ -82,14 +83,14 @@ describe("focus after selecting dock tabs", () => {
               // Chromium may focus the draggable bar after its mousedown
               // listener has already activated and focused the chosen item.
               bar.element.focus();
-              expect(document.activeElement).toBe(bar.element);
+              assert.equal(document.activeElement, bar.element);
 
               finishTabClickWithoutFocusEvents(target);
 
-              expect(pane.getActiveItem()).toBe(chosen);
-              expect(lumine.workspace.getActivePane()).toBe(pane);
-              expect(document.activeElement).toBe(expectedFocus);
-              expect(chosen.element.contains(document.activeElement)).toBeTrue();
+              assert.equal(pane.getActiveItem(), chosen);
+              assert.equal(lumine.workspace.getActivePane(), pane);
+              assert.equal(document.activeElement, expectedFocus);
+              assert.equal(chosen.element.contains(document.activeElement), true);
             }
           });
         }
@@ -105,12 +106,12 @@ describe("focus after selecting dock tabs", () => {
             const target = bar.tabForItem(item).itemTitle;
 
             mouse(target, "mousedown");
-            if (focusable) expect(document.activeElement).toBe(item.element);
+            if (focusable) assert.equal(document.activeElement, item.element);
             bar.element.focus();
             finishTabClickWithoutFocusEvents(target);
 
-            expect(pane.getActiveItem()).toBe(item);
-            expect(document.activeElement).toBe(item.child);
+            assert.equal(pane.getActiveItem(), item);
+            assert.equal(document.activeElement, item.child);
           }
         });
 
@@ -119,17 +120,17 @@ describe("focus after selecting dock tabs", () => {
           pane.addItem(item);
           pane.activateItem(item, { activatePane: true });
           item.child.focus();
-          expect(document.activeElement).toBe(item.child);
+          assert.equal(document.activeElement, item.child);
           const target = bar.tabForItem(item).itemTitle;
 
           mouse(target, "mousedown");
           bar.element.focus();
-          expect(document.activeElement).toBe(bar.element);
+          assert.equal(document.activeElement, bar.element);
           mouse(target, "mouseup");
           mouse(target, "click");
 
-          expect(pane.getActiveItem()).toBe(item);
-          expect(document.activeElement).toBe(item.child);
+          assert.equal(pane.getActiveItem(), item);
+          assert.equal(document.activeElement, item.child);
         });
       });
     }
@@ -156,8 +157,8 @@ describe("focus after selecting dock tabs", () => {
     item.child.remove();
     finishTabClickWithoutFocusEvents(target);
 
-    expect(pane.getActiveItem()).toBe(item);
-    expect(document.activeElement).toBe(replacement);
+    assert.equal(pane.getActiveItem(), item);
+    assert.equal(document.activeElement, replacement);
   });
 
   it("keeps focus in the pane when its active view has no usable focus target", () => {
@@ -174,8 +175,8 @@ describe("focus after selecting dock tabs", () => {
     bar.element.focus();
     finishTabClickWithoutFocusEvents(target);
 
-    expect(pane.getActiveItem()).toBe(item);
-    expect(document.activeElement).toBe(pane.getElement());
-    expect(document.activeElement).not.toBe(bar.element);
+    assert.equal(pane.getActiveItem(), item);
+    assert.equal(document.activeElement, pane.getElement());
+    assert.notEqual(document.activeElement, bar.element);
   });
 });

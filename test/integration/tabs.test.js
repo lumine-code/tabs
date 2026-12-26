@@ -1,9 +1,19 @@
+const { describe, beforeEach, it, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
+
+function isCloseTo(actual, expected, precision = 2) {
+  if (actual === null || expected === null) throw new TypeError("Expected numbers");
+  if (Math.abs(expected) === Infinity) return actual === expected;
+  const scale = 10 ** (precision + 1);
+  return Math.round(Math.abs(expected - actual) * scale) <= (10 ** -precision / 2) * scale;
+}
 const _ = require("@lumine-code/underscore-plus");
 const fs = require("fs");
 const path = require("path");
 const temp = require("@lumine-code/fs-temp");
-const TabBarView = require("../lib/tab-bar-view");
-const TabCommands = require("../lib/tab-commands");
+const TabBarView = require("../../lib/tab-bar-view");
+const TabCommands = require("../../lib/tab-commands");
 let {
   triggerMouseEvent,
   triggerClickEvent,
@@ -11,7 +21,7 @@ let {
   buildDragEvent,
   buildWheelEvent,
   buildWheelPlusShiftEvent,
-} = require("./event-helpers.js");
+} = require("../../spec/event-helpers.js");
 
 describe("Tabs package main", () => {
   let centerElement = null;
@@ -26,35 +36,35 @@ describe("Tabs package main", () => {
 
   describe(".activate()", () =>
     it("appends a tab bar all existing and new panes", () => {
-      jasmine.attachToDOM(centerElement);
-      expect(centerElement.querySelectorAll(".pane").length).toBe(1);
-      expect(centerElement.querySelectorAll(".pane > .tab-bar").length).toBe(1);
+      globalThis.attachToDOM(centerElement);
+      assert.equal(centerElement.querySelectorAll(".pane").length, 1);
+      assert.equal(centerElement.querySelectorAll(".pane > .tab-bar").length, 1);
 
       const pane = lumine.workspace.getActivePane();
       pane.splitRight();
 
-      expect(centerElement.querySelectorAll(".pane").length).toBe(2);
+      assert.equal(centerElement.querySelectorAll(".pane").length, 2);
       const tabBars = centerElement.querySelectorAll(".pane > .tab-bar");
-      expect(tabBars.length).toBe(2);
-      expect(tabBars[1].getAttribute("location")).toBe("center");
+      assert.equal(tabBars.length, 2);
+      assert.equal(tabBars[1].getAttribute("location"), "center");
     }));
 
   describe(".deactivate()", () =>
     it("removes all tab bar views and stops adding them to new panes", async () => {
       const pane = lumine.workspace.getActivePane();
       pane.splitRight();
-      jasmine.attachToDOM(centerElement);
-      expect(centerElement.querySelectorAll(".pane").length).toBe(2);
-      expect(centerElement.querySelectorAll(".pane > .tab-bar").length).toBe(2);
+      globalThis.attachToDOM(centerElement);
+      assert.equal(centerElement.querySelectorAll(".pane").length, 2);
+      assert.equal(centerElement.querySelectorAll(".pane > .tab-bar").length, 2);
 
       await Promise.resolve(lumine.packages.deactivatePackage("tabs")); // Wrapped so works with Promise & non-Promise deactivate
 
-      expect(centerElement.querySelectorAll(".pane").length).toBe(2);
-      expect(centerElement.querySelectorAll(".pane > .tab-bar").length).toBe(0);
+      assert.equal(centerElement.querySelectorAll(".pane").length, 2);
+      assert.ok(centerElement.querySelectorAll(".pane > .tab-bar").length === 0);
 
       pane.splitRight();
-      expect(centerElement.querySelectorAll(".pane").length).toBe(3);
-      expect(centerElement.querySelectorAll(".pane > .tab-bar").length).toBe(0);
+      assert.equal(centerElement.querySelectorAll(".pane").length, 3);
+      assert.ok(centerElement.querySelectorAll(".pane > .tab-bar").length === 0);
     }));
 
   describe("the tab bar's context menu", () => {
@@ -64,37 +74,37 @@ describe("Tabs package main", () => {
       lumine.contextMenu.templateForElement(target).map((item) => item.label);
 
     beforeEach(() => {
-      jasmine.attachToDOM(centerElement);
+      globalThis.attachToDOM(centerElement);
       tabBarElement = centerElement.querySelector(".pane > .tab-bar");
     });
 
     it("offers the pane-wide items on the bar's empty space", () => {
       const labels = labelsFor(tabBarElement);
-      expect(labels).toContain("Reopen Closed Tab");
-      expect(labels).toContain("Close Unmodified Tabs in Pane");
-      expect(labels).toContain("Close All Tabs in Pane");
-      expect(labels).toContain("Close Pane");
+      assert.ok(labels.includes("Reopen Closed Tab"));
+      assert.ok(labels.includes("Close Unmodified Tabs in Pane"));
+      assert.ok(labels.includes("Close All Tabs in Pane"));
+      assert.ok(labels.includes("Close Pane"));
       // Nothing out there names a tab, so the tab's own items stay out.
-      expect(labels).not.toContain("Close Tab");
-      expect(labels).not.toContain("Split Up");
+      assert.ok(!labels.includes("Close Tab"));
+      assert.ok(!labels.includes("Split Up"));
     });
 
     it("offers the tab's own items on a tab, with one Close Pane after the tab actions", () => {
       const labels = labelsFor(tabBarElement.querySelector(".tab"));
-      expect(labels).toContain("Close Tab");
-      expect(labels).toContain("Close All Tabs in Pane");
+      assert.ok(labels.includes("Close Tab"));
+      assert.ok(labels.includes("Close All Tabs in Pane"));
       // The four splits are core's own rows, written flat rather than nested.
-      expect(labels.slice(labels.indexOf("Split Up"), labels.indexOf("Split Up") + 4)).toEqual([
+      assert.deepEqual(labels.slice(labels.indexOf("Split Up"), labels.indexOf("Split Up") + 4), [
         "Split Up",
         "Split Down",
         "Split Left",
         "Split Right",
       ]);
-      expect(labels).toContain("Detach Tab");
-      expect(labels.indexOf("Close Pane")).toBeGreaterThan(labels.indexOf("Detach Pane"));
+      assert.ok(labels.includes("Detach Tab"));
+      assert.ok(labels.indexOf("Close Pane") > labels.indexOf("Detach Pane"));
       // The tab declares Close Pane and the bar's copy is gated out, so the
       // single row is not the label collision `merge` would have hidden.
-      expect(labels.filter((label) => label === "Close Pane").length).toBe(1);
+      assert.equal(labels.filter((label) => label === "Close Pane").length, 1);
     });
 
     it("places dock actions after Close Pane on dock tabs and the bar", async () => {
@@ -110,23 +120,24 @@ describe("Tabs package main", () => {
       dock.getActivePane().addItem(dockItem);
       const dockTab = dock.getElement().querySelector(".tab");
 
-      expect(labelsFor(centerTab)).not.toContain("Hide Dock");
-      expect(labelsFor(dockTab)).toContain("Hide Dock");
+      assert.ok(!labelsFor(centerTab).includes("Hide Dock"));
+      assert.ok(labelsFor(dockTab).includes("Hide Dock"));
       const shrink = "Close Pane and Shrink Dock";
-      expect(labelsFor(centerTab)).not.toContain(shrink);
+      assert.ok(!labelsFor(centerTab).includes(shrink));
       for (const target of [dockTab, dockTab.closest(".tab-bar")]) {
         const labels = labelsFor(target);
-        expect(labels.filter((label) => label === shrink)).toHaveLength(1);
-        expect(labels.indexOf(shrink)).toBe(labels.indexOf("Close Pane") + 1);
-        expect(
+        assert.equal(labels.filter((label) => label === shrink).length, 1);
+        assert.equal(labels.indexOf(shrink), labels.indexOf("Close Pane") + 1);
+        assert.equal(
           lumine.contextMenu.templateForElement(target).find((row) => row.label === shrink).command,
-        ).toBe("dock:close-pane-and-shrink");
+          "dock:close-pane-and-shrink",
+        );
       }
 
-      jasmine.attachToDOM(lumine.workspace.getElement());
+      globalThis.attachToDOM(lumine.workspace.getElement());
       dock.show();
       await lumine.commands.dispatch(dockTab, "dock:hide");
-      expect(dock.isVisible()).toBe(false);
+      assert.equal(dock.isVisible(), false);
     });
   });
 });
@@ -232,7 +243,7 @@ describe("TabBarView", () => {
     transferScope = lumine.paneItemTransfers.createScope();
     tabBar = new TabBarView(pane, "center", transferScope);
     commands = new TabCommands(new Map([[pane, tabBar]]));
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
   });
 
   afterEach(() => {
@@ -243,41 +254,52 @@ describe("TabBarView", () => {
   });
 
   describe("when tabs reach the end of the bar", () => {
-    it("exposes whether the full bar is occupied", () => {
+    it("exposes whether the full bar is occupied", (testContext) => {
       const lastTab = tabBar.getTabs()[tabBar.getTabs().length - 1].element;
-      spyOn(tabBar.element, "getBoundingClientRect").and.returnValue({
+      const returnValue = {
         width: 300,
         right: 300,
-      });
-      const lastTabRect = spyOn(lastTab, "getBoundingClientRect").and.returnValue({
-        right: 240,
-      });
+      };
+      testContext.mock.method(tabBar.element, "getBoundingClientRect", () => returnValue);
+      const lastTabRect = testContext.mock.method(
+        lastTab,
+        "getBoundingClientRect",
+        ((value) => () => {
+          return value;
+        })({
+          right: 240,
+        }),
+      );
 
-      expect(tabBar.layout.updateOccupancy()).toBe(false);
-      expect(tabBar.element.classList.contains("is-fully-occupied")).toBe(false);
+      assert.equal(tabBar.layout.updateOccupancy(), false);
+      assert.equal(tabBar.element.classList.contains("is-fully-occupied"), false);
 
-      lastTabRect.and.returnValue({ right: 300 });
-      expect(tabBar.layout.updateOccupancy()).toBe(true);
-      expect(tabBar.element.classList.contains("is-fully-occupied")).toBe(true);
+      lastTabRect.mock.mockImplementation(
+        ((value) => () => {
+          return value;
+        })({ right: 300 }),
+      );
+      assert.equal(tabBar.layout.updateOccupancy(), true);
+      assert.equal(tabBar.element.classList.contains("is-fully-occupied"), true);
     });
   });
 
   describe("when an item's file state changes", () => {
     it("exposes exactly one mutually exclusive state on the item's tab", () => {
       const tab = tabBar.tabAtIndex(0);
-      expect(tab.item).toBe(item1);
-      expect(tab.element.dataset.fileState).toBe("unmodified");
+      assert.equal(tab.item, item1);
+      assert.equal(tab.element.dataset.fileState, "unmodified");
 
       for (const fileState of ["modified", "conflicted", "removed", "unmodified"]) {
         item1.emitFileStateChanged(fileState);
-        expect(tab.element.dataset.fileState).toBe(fileState);
+        assert.equal(tab.element.dataset.fileState, fileState);
       }
     });
   });
 
   describe("when the mouse is moved over the tab bar", () =>
     it("fixes the width on every tab", () => {
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
 
       triggerMouseEvent("mouseenter", tabBar.element);
 
@@ -285,33 +307,35 @@ describe("TabBarView", () => {
       const initialWidth2 = tabBar.tabAtIndex(2).element.getBoundingClientRect().width.toFixed(0);
 
       // Minor OS differences cause fractional-pixel differences so ignore fractional part
-      expect(
+      assert.equal(
         parseFloat(tabBar.tabAtIndex(0).element.style.maxWidth.replace("px", "")).toFixed(0),
-      ).toBe(initialWidth1);
-      expect(
+        initialWidth1,
+      );
+      assert.equal(
         parseFloat(tabBar.tabAtIndex(2).element.style.maxWidth.replace("px", "")).toFixed(0),
-      ).toBe(initialWidth2);
+        initialWidth2,
+      );
     }));
 
   describe("when the mouse is moved away from the tab bar", () =>
     it("resets the width on every tab", () => {
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
 
       triggerMouseEvent("mouseenter", tabBar.element);
       triggerMouseEvent("mouseleave", tabBar.element);
 
-      expect(tabBar.tabAtIndex(0).element.style.maxWidth).toBe("");
-      expect(tabBar.tabAtIndex(1).element.style.maxWidth).toBe("");
+      assert.equal(tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(tabBar.tabAtIndex(1).element.style.maxWidth, "");
     }));
 
   it("keeps widths stable while closing hovered tabs and fills the bar immediately on mouseleave", async () => {
     const sheet = lumine.styles.addStyleSheet(
-      fs.readFileSync(path.join(__dirname, "../styles/main.css"), "utf8"),
+      fs.readFileSync(path.join(__dirname, "../../styles/main.css"), "utf8"),
       { priority: 1000 },
     );
     try {
       tabBar.element.style.width = "300px";
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
       const tabs = tabBar.getTabs();
       const widths = tabs.map((tab) => tab.element.getBoundingClientRect().width);
       triggerMouseEvent("mouseenter", tabBar.element);
@@ -323,7 +347,7 @@ describe("TabBarView", () => {
 
       const remaining = tabBar.getTabs();
       for (const [index, tab] of remaining.entries()) {
-        expect(tab.element.getBoundingClientRect().width).toBeCloseTo(widths[index + 1], 1);
+        assert.ok(isCloseTo(tab.element.getBoundingClientRect().width, widths[index + 1], 1));
       }
 
       triggerMouseEvent("mouseleave", tabBar.element);
@@ -332,7 +356,7 @@ describe("TabBarView", () => {
         (sum, tab) => sum + tab.element.getBoundingClientRect().width,
         0,
       );
-      expect(occupiedWidth).toBeCloseTo(tabBar.element.getBoundingClientRect().width, 1);
+      assert.ok(isCloseTo(occupiedWidth, tabBar.element.getBoundingClientRect().width, 1));
     } finally {
       sheet.dispose();
     }
@@ -340,18 +364,18 @@ describe("TabBarView", () => {
 
   describe("when a drag leave event moves the mouse from the tab bar", () =>
     it("resets the width on every tab", () => {
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
 
       triggerMouseEvent("mouseenter", tabBar.element);
       triggerMouseEvent("dragleave", tabBar.element);
 
-      expect(tabBar.tabAtIndex(0).element.style.maxWidth).toBe("");
-      expect(tabBar.tabAtIndex(1).element.style.maxWidth).toBe("");
+      assert.equal(tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(tabBar.tabAtIndex(1).element.style.maxWidth, "");
     }));
 
   describe("when a tab drag ends without leaving the bar", () =>
     it("resets the width on every tab", () => {
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
       const dragged = tabBar.tabAtIndex(0).element;
       const [dragStartEvent] = buildDragEvents(dragged, tabBar.element);
 
@@ -359,53 +383,62 @@ describe("TabBarView", () => {
       dragged.dispatchEvent(dragStartEvent);
       dragged.dispatchEvent(buildDragEvent("dragend", dragged, dragStartEvent.dataTransfer));
 
-      expect(tabBar.tabAtIndex(0).element.style.maxWidth).toBe("");
-      expect(tabBar.tabAtIndex(1).element.style.maxWidth).toBe("");
+      assert.equal(tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(tabBar.tabAtIndex(1).element.style.maxWidth, "");
     }));
 
   describe(".initialize(pane)", () => {
     it("creates a tab for each item on the tab bar's parent pane", () => {
-      expect(pane.getItems().length).toBe(3);
-      expect(tabBar.element.querySelectorAll(".tab").length).toBe(3);
+      assert.equal(pane.getItems().length, 3);
+      assert.equal(tabBar.element.querySelectorAll(".tab").length, 3);
 
-      expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title").textContent).toBe(
+      assert.equal(
+        tabBar.element.querySelectorAll(".tab")[0].querySelector(".title").textContent,
         item1.getTitle(),
       );
-      expect(
+      assert.equal(
         tabBar.element.querySelectorAll(".tab")[0].querySelector(".title").dataset.name,
-      ).toBeUndefined();
-      expect(
+        undefined,
+      );
+      assert.equal(
         tabBar.element.querySelectorAll(".tab")[0].querySelector(".title").dataset.path,
-      ).toBeUndefined();
-      expect(tabBar.element.querySelectorAll(".tab")[0].dataset.type).toBe("TestView");
+        undefined,
+      );
+      assert.equal(tabBar.element.querySelectorAll(".tab")[0].dataset.type, "TestView");
 
-      expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title").textContent).toBe(
+      assert.equal(
+        tabBar.element.querySelectorAll(".tab")[1].querySelector(".title").textContent,
         editor1.getTitle(),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title").dataset.name).toBe(
+      assert.equal(
+        tabBar.element.querySelectorAll(".tab")[1].querySelector(".title").dataset.name,
         path.basename(editor1.getPath()),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title").dataset.path).toBe(
+      assert.equal(
+        tabBar.element.querySelectorAll(".tab")[1].querySelector(".title").dataset.path,
         editor1.getPath(),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[1].dataset.type).toBe("TextEditor");
+      assert.equal(tabBar.element.querySelectorAll(".tab")[1].dataset.type, "TextEditor");
 
-      expect(tabBar.element.querySelectorAll(".tab")[2].querySelector(".title").textContent).toBe(
+      assert.equal(
+        tabBar.element.querySelectorAll(".tab")[2].querySelector(".title").textContent,
         item2.getTitle(),
       );
-      expect(
+      assert.equal(
         tabBar.element.querySelectorAll(".tab")[2].querySelector(".title").dataset.name,
-      ).toBeUndefined();
-      expect(
+        undefined,
+      );
+      assert.equal(
         tabBar.element.querySelectorAll(".tab")[2].querySelector(".title").dataset.path,
-      ).toBeUndefined();
-      expect(tabBar.element.querySelectorAll(".tab")[0].dataset.type).toBe("TestView");
+        undefined,
+      );
+      assert.equal(tabBar.element.querySelectorAll(".tab")[0].dataset.type, "TestView");
     });
 
     it("highlights the tab for the active pane item", () =>
-      expect(tabBar.element.querySelectorAll(".tab")[2]).toHaveClass("active"));
+      assert.ok(tabBar.element.querySelectorAll(".tab")[2].classList.contains("active")));
 
-    it("emits a warning when ::onDid... functions are not valid Disposables", () => {
+    it("emits a warning when ::onDid... functions are not valid Disposables", (testContext) => {
       class BadView {
         canCopy() {
           return false;
@@ -424,34 +457,41 @@ describe("TabBarView", () => {
       }
 
       const warnings = [];
-      spyOn(console, "warn").and.callFake((message, object) => warnings.push({ message, object }));
+      testContext.mock.method(console, "warn", (message, object) =>
+        warnings.push({ message, object }),
+      );
 
       const badItem = new BadView("Item 3");
       pane.addItem(badItem);
 
       const messages = warnings.map(({ message }) => message);
-      expect(messages).toEqual(
-        jasmine.arrayContaining([
-          jasmine.stringContaining("onDidChangeTitle"),
-          jasmine.stringContaining("onDidChangePath"),
-          jasmine.stringContaining("onDidChangeIcon"),
-          jasmine.stringContaining("onDidChangeFileState"),
-          jasmine.stringContaining("onDidSave"),
-        ]),
+      for (const hook of [
+        "onDidChangeTitle",
+        "onDidChangePath",
+        "onDidChangeIcon",
+        "onDidChangeFileState",
+        "onDidSave",
+      ])
+        assert.equal(
+          messages.some((message) => message.includes(hook)),
+          true,
+        );
+      assert.equal(
+        warnings.every(({ object }) => object === badItem),
+        true,
       );
-      expect(warnings.every(({ object }) => object === badItem)).toBe(true);
     });
   });
 
   describe("when the active pane item changes", () =>
     it("highlights the tab for the new active pane item", () => {
       pane.activateItem(item1);
-      expect(tabBar.element.querySelectorAll(".active").length).toBe(1);
-      expect(tabBar.element.querySelectorAll(".tab")[0]).toHaveClass("active");
+      assert.equal(tabBar.element.querySelectorAll(".active").length, 1);
+      assert.ok(tabBar.element.querySelectorAll(".tab")[0].classList.contains("active"));
 
       pane.activateItem(item2);
-      expect(tabBar.element.querySelectorAll(".active").length).toBe(1);
-      expect(tabBar.element.querySelectorAll(".tab")[2]).toHaveClass("active");
+      assert.equal(tabBar.element.querySelectorAll(".active").length, 1);
+      assert.ok(tabBar.element.querySelectorAll(".tab")[2].classList.contains("active"));
     }));
 
   describe("when a new item is added to the pane", () => {
@@ -460,7 +500,7 @@ describe("TabBarView", () => {
 
       editor2.insertText("x");
       pane.activateItem(editor2);
-      expect(tabBar.tabForItem(editor2).element.dataset.fileState).toBe("modified");
+      assert.equal(tabBar.tabForItem(editor2).element.dataset.fileState, "modified");
     });
 
     describe("when addNewTabsAtEnd is set to true in package settings", () => {
@@ -468,8 +508,11 @@ describe("TabBarView", () => {
         lumine.config.set("tabs.addNewTabsAtEnd", true);
         const item3 = new TestView("Item 3");
         pane.activateItem(item3);
-        expect(tabBar.element.querySelectorAll(".tab").length).toBe(4);
-        expect(tabBar.tabAtIndex(3).element.querySelector(".title").textContent).toMatch("Item 3");
+        assert.equal(tabBar.element.querySelectorAll(".tab").length, 4);
+        assert.match(
+          tabBar.tabAtIndex(3).element.querySelector(".title").textContent,
+          new RegExp("Item 3"),
+        );
       });
 
       it("puts the new tab at the last index of the pane's items", () => {
@@ -478,7 +521,7 @@ describe("TabBarView", () => {
         // activate item1 so default is to add immediately after
         pane.activateItem(item1);
         pane.activateItem(item3);
-        expect(pane.getItems()[pane.getItems().length - 1]).toEqual(item3);
+        assert.deepEqual(pane.getItems()[pane.getItems().length - 1], item3);
       });
     });
 
@@ -488,20 +531,23 @@ describe("TabBarView", () => {
         pane.activateItem(item1);
         const item3 = new TestView("Item 3");
         pane.activateItem(item3);
-        expect(tabBar.element.querySelectorAll(".tab").length).toBe(4);
-        expect(tabBar.tabAtIndex(1).element.querySelector(".title").textContent).toMatch("Item 3");
+        assert.equal(tabBar.element.querySelectorAll(".tab").length, 4);
+        assert.match(
+          tabBar.tabAtIndex(1).element.querySelector(".title").textContent,
+          new RegExp("Item 3"),
+        );
       }));
   });
 
   describe("when an item is removed from the pane", () => {
     it("removes the item's tab from the tab bar", () => {
       pane.destroyItem(item2);
-      expect(tabBar.getTabs().length).toBe(2);
-      expect(tabBar.element.textContent).not.toMatch("Item 2");
+      assert.equal(tabBar.getTabs().length, 2);
+      assert.doesNotMatch(tabBar.element.textContent, new RegExp("Item 2"));
     });
 
     it("releases the remaining widths when the dragged tab moves to another pane", () => {
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
       const movedTab = tabBar.tabForItem(item1).element;
       const [dragStartEvent] = buildDragEvents(movedTab, tabBar.element);
       const targetPane = pane.splitRight();
@@ -510,59 +556,59 @@ describe("TabBarView", () => {
       movedTab.dispatchEvent(dragStartEvent);
       pane.moveItemToPane(item1, targetPane, 0);
 
-      expect(tabBar.tabAtIndex(0).element.style.maxWidth).toBe("");
-      expect(tabBar.tabAtIndex(1).element.style.maxWidth).toBe("");
+      assert.equal(tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(tabBar.tabAtIndex(1).element.style.maxWidth, "");
     });
 
     it("updates the titles of the remaining tabs", () => {
-      expect(tabBar.tabForItem(item2).element.textContent).toMatch("Item 2");
+      assert.match(tabBar.tabForItem(item2).element.textContent, new RegExp("Item 2"));
       item2.longTitle = "2";
       const item2a = new TestView("Item 2");
       item2a.longTitle = "2a";
       pane.activateItem(item2a);
-      expect(tabBar.tabForItem(item2).element.textContent).toMatch("2");
-      expect(tabBar.tabForItem(item2a).element.textContent).toMatch("2a");
+      assert.match(tabBar.tabForItem(item2).element.textContent, new RegExp("2"));
+      assert.match(tabBar.tabForItem(item2a).element.textContent, new RegExp("2a"));
       pane.destroyItem(item2a);
-      expect(tabBar.tabForItem(item2).element.textContent).toMatch("Item 2");
+      assert.match(tabBar.tabForItem(item2).element.textContent, new RegExp("Item 2"));
     });
   });
 
   describe("when a tab is clicked", () => {
-    it("shows the associated item on the pane and focuses the pane", () => {
-      spyOn(pane, "activate");
+    it("shows the associated item on the pane and focuses the pane", (testContext) => {
+      testContext.mock.method(pane, "activate", () => {});
 
       let { mousedown, click } = triggerClickEvent(tabBar.tabAtIndex(0).element, { button: 0 });
-      expect(pane.getActiveItem()).toBe(pane.getItems()[0]);
+      assert.equal(pane.getActiveItem(), pane.getItems()[0]);
       // allows dragging
-      expect(mousedown.preventDefault).not.toHaveBeenCalled();
-      expect(click.preventDefault).toHaveBeenCalled();
+      assert.equal(mousedown.defaultPrevented, false);
+      assert.equal(click.defaultPrevented, true);
 
       ({ mousedown, click } = triggerClickEvent(tabBar.tabAtIndex(2).element, { button: 0 }));
-      expect(pane.getActiveItem()).toBe(pane.getItems()[2]);
+      assert.equal(pane.getActiveItem(), pane.getItems()[2]);
       // allows dragging
-      expect(mousedown.preventDefault).not.toHaveBeenCalled();
-      expect(click.preventDefault).toHaveBeenCalled();
-      expect(pane.activate.calls.count()).toBe(2);
+      assert.equal(mousedown.defaultPrevented, false);
+      assert.equal(click.defaultPrevented, true);
+      assert.equal(pane.activate.mock.callCount(), 2);
     });
 
     it("focuses the pane item when the active tab is clicked", () => {
       const paneElement = pane.getElement();
       paneElement.insertBefore(tabBar.element, paneElement.firstChild);
-      jasmine.attachToDOM(paneElement);
+      globalThis.attachToDOM(paneElement);
       pane.activateItem(editor1);
 
       tabBar.element.focus();
-      expect(document.activeElement).toBe(tabBar.element);
+      assert.equal(document.activeElement, tabBar.element);
 
       triggerClickEvent(tabBar.tabForItem(editor1).element, { button: 0 });
 
-      expect(lumine.views.getView(editor1).contains(document.activeElement)).toBe(true);
+      assert.equal(lumine.views.getView(editor1).contains(document.activeElement), true);
     });
 
     it("can reorder tabs while the pane item has focus", () => {
       const paneElement = pane.getElement();
       paneElement.insertBefore(tabBar.element, paneElement.firstChild);
-      jasmine.attachToDOM(lumine.workspace.getElement());
+      globalThis.attachToDOM(lumine.workspace.getElement());
       pane.activateItem(editor1);
       pane.activate();
 
@@ -578,34 +624,34 @@ describe("TabBarView", () => {
         );
 
       press("pageup");
-      expect(pane.getItems()).toEqual([editor1, item1, item2]);
+      assert.deepEqual(pane.getItems(), [editor1, item1, item2]);
 
       press("pagedown");
-      expect(pane.getItems()).toEqual([item1, editor1, item2]);
+      assert.deepEqual(pane.getItems(), [item1, editor1, item2]);
     });
 
     it("closes the tab when middle clicked", () => {
       const { click } = triggerClickEvent(tabBar.tabForItem(editor1).element, { button: 1 });
 
-      expect(pane.getItems().length).toBe(2);
-      expect(pane.getItems().indexOf(editor1)).toBe(-1);
-      expect(editor1.isDestroyed()).toBeTruthy();
-      expect(tabBar.getTabs().length).toBe(2);
-      expect(tabBar.element.textContent).not.toMatch("sample.js");
+      assert.equal(pane.getItems().length, 2);
+      assert.equal(pane.getItems().indexOf(editor1), -1);
+      assert.ok(editor1.isDestroyed());
+      assert.equal(tabBar.getTabs().length, 2);
+      assert.doesNotMatch(tabBar.element.textContent, new RegExp("sample.js"));
 
-      expect(click.preventDefault).toHaveBeenCalled();
+      assert.equal(click.defaultPrevented, true);
     });
 
-    it("doesn't switch tab when right clicked", () => {
-      spyOn(pane, "activate");
+    it("doesn't switch tab when right clicked", (testContext) => {
+      testContext.mock.method(pane, "activate", () => {});
 
       const { mousedown } = triggerClickEvent(tabBar.tabAtIndex(0).element, { button: 2 });
-      expect(pane.getActiveItem()).not.toBe(pane.getItems()[0]);
-      expect(mousedown.preventDefault).toHaveBeenCalled();
+      assert.notEqual(pane.getActiveItem(), pane.getItems()[0]);
+      assert.equal(mousedown.defaultPrevented, true);
 
       // We don't switch tabs, but the pane should still be activated
       // because of the mouse click
-      expect(pane.activate).toHaveBeenCalled();
+      assert.ok(pane.activate.mock.callCount() > 0);
     });
 
     for (const platform of ["win32", "linux", "darwin"]) {
@@ -617,9 +663,9 @@ describe("TabBarView", () => {
             button: 0,
             ctrlKey: true,
           });
-          expect(pane.getActiveItem() === pane.getItems()[0]).toBe(platform !== "darwin");
-          if (platform === "darwin") expect(mousedown.preventDefault).toHaveBeenCalled();
-          else expect(mousedown.preventDefault).not.toHaveBeenCalled();
+          assert.equal(pane.getActiveItem() === pane.getItems()[0], platform !== "darwin");
+          if (platform === "darwin") assert.equal(mousedown.defaultPrevented, true);
+          else assert.equal(mousedown.defaultPrevented, false);
         } finally {
           Object.defineProperty(process, "platform", descriptor);
         }
@@ -630,11 +676,11 @@ describe("TabBarView", () => {
   describe("when a tab's close icon is clicked", () =>
     it("destroys the tab's item on the pane", () => {
       tabBar.tabForItem(editor1).element.querySelector(".close-icon").click();
-      expect(pane.getItems().length).toBe(2);
-      expect(pane.getItems().indexOf(editor1)).toBe(-1);
-      expect(editor1.isDestroyed()).toBeTruthy();
-      expect(tabBar.getTabs().length).toBe(2);
-      expect(tabBar.element.textContent).not.toMatch("sample.js");
+      assert.equal(pane.getItems().length, 2);
+      assert.equal(pane.getItems().indexOf(editor1), -1);
+      assert.ok(editor1.isDestroyed());
+      assert.equal(tabBar.getTabs().length, 2);
+      assert.doesNotMatch(tabBar.element.textContent, new RegExp("sample.js"));
     }));
 
   describe("when an item is activated", () => {
@@ -651,42 +697,43 @@ describe("TabBarView", () => {
       const container = document.createElement("div");
       container.style.width = "150px";
       container.appendChild(tabBar.element);
-      jasmine.attachToDOM(container);
+      globalThis.attachToDOM(container);
 
       // Pin the tab widths so that which tabs are visible does not depend on
       // the platform's font metrics: three 45px tabs fit the 150px container,
       // the fourth overflows.
       const style = document.createElement("style");
       style.textContent = ".tab-bar .tab { width: 45px; flex: none; }";
-      jasmine.attachToDOM(style);
+      globalThis.attachToDOM(style);
 
       // Expect there to be content to scroll
-      expect(tabBar.element.scrollWidth).toBeGreaterThan(tabBar.element.clientWidth);
+      assert.ok(tabBar.element.scrollWidth > tabBar.element.clientWidth);
     });
 
     it("does not scroll to the item when it is visible", () => {
       pane.activateItem(item1);
-      expect(tabBar.element.scrollLeft).toBe(0);
+      assert.ok(tabBar.element.scrollLeft === 0);
 
       pane.activateItem(editor1);
-      expect(tabBar.element.scrollLeft).toBe(0);
+      assert.ok(tabBar.element.scrollLeft === 0);
 
       pane.activateItem(item2);
-      expect(tabBar.element.scrollLeft).toBe(0);
+      assert.ok(tabBar.element.scrollLeft === 0);
 
       pane.activateItem(item3);
-      expect(tabBar.element.scrollLeft).not.toBe(0);
+      assert.ok(!(tabBar.element.scrollLeft === 0));
     });
 
     it("scrolls to the item when it isn't completely visible", () => {
       tabBar.element.scrollLeft = 5;
-      expect(tabBar.element.scrollLeft).toBe(5); // This can be 0 if there is no horizontal scrollbar
+      assert.equal(tabBar.element.scrollLeft, 5); // This can be 0 if there is no horizontal scrollbar
 
       pane.activateItem(item1);
-      expect(tabBar.element.scrollLeft).toBe(0);
+      assert.ok(tabBar.element.scrollLeft === 0);
 
       pane.activateItem(item3);
-      expect(tabBar.element.scrollLeft).toBe(
+      assert.equal(
+        tabBar.element.scrollLeft,
         tabBar.element.scrollWidth - tabBar.element.clientWidth,
       );
     });
@@ -695,7 +742,7 @@ describe("TabBarView", () => {
   describe("when a tab item's title changes", () =>
     it("updates the title of the item's tab", () => {
       editor1.buffer.setPath("/this/is-a/test.txt");
-      expect(tabBar.tabForItem(editor1).element.textContent).toMatch("test.txt");
+      assert.match(tabBar.tabForItem(editor1).element.textContent, new RegExp("test.txt"));
     }));
 
   describe("when two tabs have the same title", () =>
@@ -707,31 +754,31 @@ describe("TabBarView", () => {
       item2.longTitle = "Jolly Old Man";
       item2.emitTitleChanged();
 
-      expect(tabBar.tabForItem(item1).element.textContent).toMatch("Grumpy Old Man");
-      expect(tabBar.tabForItem(item2).element.textContent).toMatch("Jolly Old Man");
+      assert.match(tabBar.tabForItem(item1).element.textContent, new RegExp("Grumpy Old Man"));
+      assert.match(tabBar.tabForItem(item2).element.textContent, new RegExp("Jolly Old Man"));
 
       item2.longTitle = undefined;
       item2.emitTitleChanged();
 
-      expect(tabBar.tabForItem(item1).element.textContent).toMatch("Grumpy Old Man");
-      expect(tabBar.tabForItem(item2).element.textContent).toMatch("Old Man");
+      assert.match(tabBar.tabForItem(item1).element.textContent, new RegExp("Grumpy Old Man"));
+      assert.match(tabBar.tabForItem(item2).element.textContent, new RegExp("Old Man"));
     }));
 
   describe("the close button", () => {
     it("is present in the center, regardless of the value returned by isPermanentDockItem()", () => {
       const item3 = new TestView("Item 3", undefined, "squirrel", "sample.js");
-      expect(item3.isPermanentDockItem).toBeUndefined();
+      assert.equal(item3.isPermanentDockItem, undefined);
       const item4 = new TestView("Item 4", undefined, "squirrel", "sample.js", true);
-      expect(typeof item4.isPermanentDockItem).toBe("function");
+      assert.equal(typeof item4.isPermanentDockItem, "function");
       const item5 = new TestView("Item 5", undefined, "squirrel", "sample.js", false);
-      expect(typeof item5.isPermanentDockItem).toBe("function");
+      assert.equal(typeof item5.isPermanentDockItem, "function");
       pane.activateItem(item3);
       pane.activateItem(item4);
       pane.activateItem(item5);
       const tabs = tabBar.element.querySelectorAll(".tab");
-      expect(tabs[2].querySelector(".close-icon")).not.toEqual(null);
-      expect(tabs[3].querySelector(".close-icon")).not.toEqual(null);
-      expect(tabs[4].querySelector(".close-icon")).not.toEqual(null);
+      assert.notDeepEqual(tabs[2].querySelector(".close-icon"), null);
+      assert.notDeepEqual(tabs[3].querySelector(".close-icon"), null);
+      assert.notDeepEqual(tabs[4].querySelector(".close-icon"), null);
     });
 
     if (lumine.workspace.getRightDock == null) {
@@ -745,120 +792,150 @@ describe("TabBarView", () => {
 
       it("isn't shown if the method returns true", () => {
         item1 = new TestView("Item 1", undefined, "squirrel", "sample.js", true);
-        expect(typeof item1.isPermanentDockItem).toBe("function");
+        assert.equal(typeof item1.isPermanentDockItem, "function");
         pane.activateItem(item1);
         const tab = tabBar.element.querySelector(".tab");
-        expect(tab.querySelector(".close-icon")).toEqual(null);
+        assert.deepEqual(tab.querySelector(".close-icon"), null);
       });
 
       it("is shown if the method returns false", () => {
         item1 = new TestView("Item 1", undefined, "squirrel", "sample.js", false);
-        expect(typeof item1.isPermanentDockItem).toBe("function");
+        assert.equal(typeof item1.isPermanentDockItem, "function");
         pane.activateItem(item1);
         const tab = tabBar.element.querySelector(".tab");
-        expect(tab.querySelector(".close-icon")).not.toBeUndefined();
+        assert.notEqual(tab.querySelector(".close-icon"), undefined);
       });
 
       it("is shown if the method doesn't exist", () => {
         item1 = new TestView("Item 1", undefined, "squirrel", "sample.js");
-        expect(item1.isPermanentDockItem).toBeUndefined();
+        assert.equal(item1.isPermanentDockItem, undefined);
         pane.activateItem(item1);
         const tab = tabBar.element.querySelector(".tab");
-        expect(tab.querySelector(".close-icon")).not.toEqual(null);
+        assert.notDeepEqual(tab.querySelector(".close-icon"), null);
       });
     });
   });
 
   describe("when an item has an icon defined", () => {
     it("displays the icon on the tab", () => {
-      expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-        "icon",
+      assert.ok(
+        tabBar.element
+          .querySelectorAll(".tab")[0]
+          .querySelector(".title")
+          .classList.contains("icon"),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-        "icon-squirrel",
+      assert.ok(
+        tabBar.element
+          .querySelectorAll(".tab")[0]
+          .querySelector(".title")
+          .classList.contains("icon-squirrel"),
       );
     });
 
     it("falls back to the item's path if its named icon is removed", () => {
       item1.getIconName = null;
       item1.emitIconChanged();
-      expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-        "icon-file-text",
+      assert.ok(
+        tabBar.element
+          .querySelectorAll(".tab")[0]
+          .querySelector(".title")
+          .classList.contains("icon-file-text"),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).not.toHaveClass(
-        "icon-squirrel",
+      assert.ok(
+        !tabBar.element
+          .querySelectorAll(".tab")[0]
+          .querySelector(".title")
+          .classList.contains("icon-squirrel"),
       );
     });
 
     it("updates the icon on the tab if the icon is changed", () => {
       item1.getIconName = () => "zap";
       item1.emitIconChanged();
-      expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-        "icon",
+      assert.ok(
+        tabBar.element
+          .querySelectorAll(".tab")[0]
+          .querySelector(".title")
+          .classList.contains("icon"),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-        "icon-zap",
+      assert.ok(
+        tabBar.element
+          .querySelectorAll(".tab")[0]
+          .querySelector(".title")
+          .classList.contains("icon-zap"),
       );
     });
 
     describe("when showIcon is set to true in package settings", () => {
-      beforeEach(async () => {
-        spyOn(tabBar.tabForItem(item1), "updateIconVisibility").and.callThrough();
+      beforeEach(async (testContext) => {
+        testContext.mock.method(tabBar.tabForItem(item1), "updateIconVisibility");
 
         lumine.config.set("tabs.showIcons", true);
 
         await conditionPromise(
-          () => tabBar.tabForItem(item1).updateIconVisibility.calls.count() > 0,
+          () => tabBar.tabForItem(item1).updateIconVisibility.mock.callCount() > 0,
         );
 
-        tabBar.tabForItem(item1).updateIconVisibility.calls.reset();
+        tabBar.tabForItem(item1).updateIconVisibility.mock.resetCalls();
       });
 
       it("doesn't hide the icon", () =>
-        expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).not.toHaveClass(
-          "hide-icon",
+        assert.ok(
+          !tabBar.element
+            .querySelectorAll(".tab")[0]
+            .querySelector(".title")
+            .classList.contains("hide-icon"),
         ));
 
       it("hides the icon from the tab when showIcon is changed to false", async () => {
         lumine.config.set("tabs.showIcons", false);
 
         await conditionPromise(
-          () => tabBar.tabForItem(item1).updateIconVisibility.calls.count() > 0,
+          () => tabBar.tabForItem(item1).updateIconVisibility.mock.callCount() > 0,
         );
 
-        expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-          "hide-icon",
+        assert.ok(
+          tabBar.element
+            .querySelectorAll(".tab")[0]
+            .querySelector(".title")
+            .classList.contains("hide-icon"),
         );
       });
     });
 
     describe("when showIcon is set to false in package settings", () => {
-      beforeEach(async () => {
-        spyOn(tabBar.tabForItem(item1), "updateIconVisibility").and.callThrough();
+      beforeEach(async (testContext) => {
+        testContext.mock.method(tabBar.tabForItem(item1), "updateIconVisibility");
 
         lumine.config.set("tabs.showIcons", false);
 
         await conditionPromise(
-          () => tabBar.tabForItem(item1).updateIconVisibility.calls.count() > 0,
+          () => tabBar.tabForItem(item1).updateIconVisibility.mock.callCount() > 0,
         );
 
-        tabBar.tabForItem(item1).updateIconVisibility.calls.reset();
+        tabBar.tabForItem(item1).updateIconVisibility.mock.resetCalls();
       });
 
       it("hides the icon", () =>
-        expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-          "hide-icon",
+        assert.ok(
+          tabBar.element
+            .querySelectorAll(".tab")[0]
+            .querySelector(".title")
+            .classList.contains("hide-icon"),
         ));
 
       it("shows the icon on the tab when showIcon is changed to true", async () => {
         lumine.config.set("tabs.showIcons", true);
 
         await conditionPromise(
-          () => tabBar.tabForItem(item1).updateIconVisibility.calls.count() > 0,
+          () => tabBar.tabForItem(item1).updateIconVisibility.mock.callCount() > 0,
         );
 
-        expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).not.toHaveClass(
-          "hide-icon",
+        assert.ok(
+          !tabBar.element
+            .querySelectorAll(".tab")[0]
+            .querySelector(".title")
+            .classList.contains("hide-icon"),
         );
       });
     });
@@ -866,41 +943,53 @@ describe("TabBarView", () => {
 
   describe("when the item doesn't have an icon defined", () => {
     it("doesn't display an icon on the tab", () => {
-      expect(tabBar.element.querySelectorAll(".tab")[2].querySelector(".title")).not.toHaveClass(
-        "icon",
+      assert.ok(
+        !tabBar.element
+          .querySelectorAll(".tab")[2]
+          .querySelector(".title")
+          .classList.contains("icon"),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[2].querySelector(".title")).not.toHaveClass(
-        "icon-squirrel",
+      assert.ok(
+        !tabBar.element
+          .querySelectorAll(".tab")[2]
+          .querySelector(".title")
+          .classList.contains("icon-squirrel"),
       );
     });
 
     it("shows the icon on the tab if an icon is defined", () => {
       item2.getIconName = () => "squirrel";
       item2.emitIconChanged();
-      expect(tabBar.element.querySelectorAll(".tab")[2].querySelector(".title")).toHaveClass(
-        "icon",
+      assert.ok(
+        tabBar.element
+          .querySelectorAll(".tab")[2]
+          .querySelector(".title")
+          .classList.contains("icon"),
       );
-      expect(tabBar.element.querySelectorAll(".tab")[2].querySelector(".title")).toHaveClass(
-        "icon-squirrel",
+      assert.ok(
+        tabBar.element
+          .querySelectorAll(".tab")[2]
+          .querySelector(".title")
+          .classList.contains("icon-squirrel"),
       );
     });
   });
 
   describe("when a tab item's file state changes", () =>
-    it("updates the tab's data-file-state attribute", () => {
+    it("updates the tab's data-file-state attribute", async () => {
       const tab = tabBar.tabForItem(editor1);
-      expect(editor1.getFileState()).toBe("unmodified");
-      expect(tab.element.dataset.fileState).toBe("unmodified");
+      assert.equal(editor1.getFileState(), "unmodified");
+      assert.equal(tab.element.dataset.fileState, "unmodified");
 
       editor1.insertText("x");
-      advanceClock(editor1.buffer.stoppedChangingDelay);
-      expect(editor1.getFileState()).toBe("modified");
-      expect(tab.element.dataset.fileState).toBe("modified");
+      await conditionPromise(() => tab.element.dataset.fileState === "modified", "modified tab");
+      assert.equal(editor1.getFileState(), "modified");
+      assert.equal(tab.element.dataset.fileState, "modified");
 
       editor1.undo();
-      advanceClock(editor1.buffer.stoppedChangingDelay);
-      expect(editor1.getFileState()).toBe("unmodified");
-      expect(tab.element.dataset.fileState).toBe("unmodified");
+      await conditionPromise(() => tab.element.dataset.fileState === "unmodified", "restored tab");
+      assert.equal(editor1.getFileState(), "unmodified");
+      assert.equal(tab.element.dataset.fileState, "unmodified");
     }));
 
   describe("when a pane item moves to a new index", () => {
@@ -908,57 +997,49 @@ describe("TabBarView", () => {
     describe("when addNewTabsAtEnd is set to true in package settings", () =>
       it("updates the order of the tabs to match the new item order", () => {
         lumine.config.set("tabs.addNewTabsAtEnd", true);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "Item 1",
-          "sample.js",
-          "Item 2",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["Item 1", "sample.js", "Item 2"],
+        );
         pane.moveItem(item2, 1);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "Item 1",
-          "Item 2",
-          "sample.js",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["Item 1", "Item 2", "sample.js"],
+        );
         pane.moveItem(editor1, 0);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "sample.js",
-          "Item 1",
-          "Item 2",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["sample.js", "Item 1", "Item 2"],
+        );
         pane.moveItem(item1, 2);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "sample.js",
-          "Item 2",
-          "Item 1",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["sample.js", "Item 2", "Item 1"],
+        );
       }));
 
     describe("when addNewTabsAtEnd is set to false in package settings", () =>
       it("updates the order of the tabs to match the new item order", () => {
         lumine.config.set("tabs.addNewTabsAtEnd", false);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "Item 1",
-          "sample.js",
-          "Item 2",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["Item 1", "sample.js", "Item 2"],
+        );
         pane.moveItem(item2, 1);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "Item 1",
-          "Item 2",
-          "sample.js",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["Item 1", "Item 2", "sample.js"],
+        );
         pane.moveItem(editor1, 0);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "sample.js",
-          "Item 1",
-          "Item 2",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["sample.js", "Item 1", "Item 2"],
+        );
         pane.moveItem(item1, 2);
-        expect(tabBar.getTabs().map((tab) => tab.element.textContent)).toEqual([
-          "sample.js",
-          "Item 2",
-          "Item 1",
-        ]);
+        assert.deepEqual(
+          tabBar.getTabs().map((tab) => tab.element.textContent),
+          ["sample.js", "Item 2", "Item 1"],
+        );
       }));
   });
 
@@ -976,10 +1057,10 @@ describe("TabBarView", () => {
           "tabs:close-tab",
         );
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(2);
-        expect(pane.getItems().indexOf(item2)).toBe(-1);
-        expect(tabBar.getTabs().length).toBe(2);
-        expect(tabBar.element.textContent).not.toMatch("Item 2");
+        assert.equal(pane.getItems().length, 2);
+        assert.equal(pane.getItems().indexOf(item2), -1);
+        assert.equal(tabBar.getTabs().length, 2);
+        assert.doesNotMatch(tabBar.element.textContent, new RegExp("Item 2"));
       }));
 
     describe("when the bar's empty space was right-clicked last", () =>
@@ -992,7 +1073,7 @@ describe("TabBarView", () => {
           "tabs:close-tab",
         );
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(2);
+        assert.equal(pane.getItems().length, 2);
       }));
 
     describe("when tabs:close-other-tabs is fired", () =>
@@ -1003,10 +1084,10 @@ describe("TabBarView", () => {
           "tabs:close-other-tabs",
         );
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(1);
-        expect(tabBar.getTabs().length).toBe(1);
-        expect(tabBar.element.textContent).not.toMatch("sample.js");
-        expect(tabBar.element.textContent).toMatch("Item 2");
+        assert.equal(pane.getItems().length, 1);
+        assert.equal(tabBar.getTabs().length, 1);
+        assert.doesNotMatch(tabBar.element.textContent, new RegExp("sample.js"));
+        assert.match(tabBar.element.textContent, new RegExp("Item 2"));
       }));
 
     describe("when tabs:close-tabs-to-right is fired", () =>
@@ -1018,10 +1099,10 @@ describe("TabBarView", () => {
           "tabs:close-tabs-to-right",
         );
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(2);
-        expect(tabBar.getTabs().length).toBe(2);
-        expect(tabBar.element.textContent).not.toMatch("Item 2");
-        expect(tabBar.element.textContent).toMatch("Item 1");
+        assert.equal(pane.getItems().length, 2);
+        assert.equal(tabBar.getTabs().length, 2);
+        assert.doesNotMatch(tabBar.element.textContent, new RegExp("Item 2"));
+        assert.match(tabBar.element.textContent, new RegExp("Item 1"));
       }));
 
     describe("when tabs:close-tabs-to-left is fired", () =>
@@ -1033,21 +1114,21 @@ describe("TabBarView", () => {
           "tabs:close-tabs-to-left",
         );
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(2);
-        expect(tabBar.getTabs().length).toBe(2);
-        expect(tabBar.element.textContent).toMatch("Item 2");
-        expect(tabBar.element.textContent).not.toMatch("Item 1");
+        assert.equal(pane.getItems().length, 2);
+        assert.equal(tabBar.getTabs().length, 2);
+        assert.match(tabBar.element.textContent, new RegExp("Item 2"));
+        assert.doesNotMatch(tabBar.element.textContent, new RegExp("Item 1"));
       }));
 
     describe("when tabs:close-all-tabs is fired", () =>
       it("closes all the tabs", async () => {
-        expect(pane.getItems().length).toBeGreaterThan(0);
+        assert.ok(pane.getItems().length > 0);
         lumine.commands.dispatch(
           tabBar.interaction.contextTab?.element ?? tabBar.element,
           "tabs:close-all-tabs",
         );
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(0);
+        assert.ok(pane.getItems().length === 0);
       }));
 
     describe("when tabs:close-saved-tabs is fired", () =>
@@ -1058,23 +1139,24 @@ describe("TabBarView", () => {
           "tabs:close-saved-tabs",
         );
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(1);
-        expect(pane.getItems()[0]).toBe(item1);
+        assert.equal(pane.getItems().length, 1);
+        assert.equal(pane.getItems()[0], item1);
       }));
 
     describe("when tabs:split-up is fired", () =>
       it("splits the selected tab up", async () => {
         triggerClickEvent(tabBar.tabForItem(item2).element, { button: 2 });
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(1);
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 1);
 
         lumine.commands.dispatch(
           tabBar.interaction.contextTab?.element ?? tabBar.element,
           "tabs:split-up",
         );
         await flushMicrotasks();
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(2);
-        expect(lumine.workspace.getCenter().getPanes()[1]).toBe(pane);
-        expect(lumine.workspace.getCenter().getPanes()[0].getItems()[0].getTitle()).toBe(
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 2);
+        assert.equal(lumine.workspace.getCenter().getPanes()[1], pane);
+        assert.equal(
+          lumine.workspace.getCenter().getPanes()[0].getItems()[0].getTitle(),
           item2.getTitle(),
         );
       }));
@@ -1082,16 +1164,17 @@ describe("TabBarView", () => {
     describe("when tabs:split-down is fired", () =>
       it("splits the selected tab down", async () => {
         triggerClickEvent(tabBar.tabForItem(item2).element, { button: 2 });
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(1);
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 1);
 
         lumine.commands.dispatch(
           tabBar.interaction.contextTab?.element ?? tabBar.element,
           "tabs:split-down",
         );
         await flushMicrotasks();
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(2);
-        expect(lumine.workspace.getCenter().getPanes()[0]).toBe(pane);
-        expect(lumine.workspace.getCenter().getPanes()[1].getItems()[0].getTitle()).toBe(
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 2);
+        assert.equal(lumine.workspace.getCenter().getPanes()[0], pane);
+        assert.equal(
+          lumine.workspace.getCenter().getPanes()[1].getItems()[0].getTitle(),
           item2.getTitle(),
         );
       }));
@@ -1099,16 +1182,17 @@ describe("TabBarView", () => {
     describe("when tabs:split-left is fired", () =>
       it("splits the selected tab to the left", async () => {
         triggerClickEvent(tabBar.tabForItem(item2).element, { button: 2 });
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(1);
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 1);
 
         lumine.commands.dispatch(
           tabBar.interaction.contextTab?.element ?? tabBar.element,
           "tabs:split-left",
         );
         await flushMicrotasks();
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(2);
-        expect(lumine.workspace.getCenter().getPanes()[1]).toBe(pane);
-        expect(lumine.workspace.getCenter().getPanes()[0].getItems()[0].getTitle()).toBe(
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 2);
+        assert.equal(lumine.workspace.getCenter().getPanes()[1], pane);
+        assert.equal(
+          lumine.workspace.getCenter().getPanes()[0].getItems()[0].getTitle(),
           item2.getTitle(),
         );
       }));
@@ -1116,40 +1200,55 @@ describe("TabBarView", () => {
     describe("when tabs:split-right is fired", () =>
       it("splits the selected tab to the right", async () => {
         triggerClickEvent(tabBar.tabForItem(item2).element, { button: 2 });
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(1);
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 1);
 
         lumine.commands.dispatch(
           tabBar.interaction.contextTab?.element ?? tabBar.element,
           "tabs:split-right",
         );
         await flushMicrotasks();
-        expect(lumine.workspace.getCenter().getPanes().length).toBe(2);
-        expect(lumine.workspace.getCenter().getPanes()[0]).toBe(pane);
-        expect(lumine.workspace.getCenter().getPanes()[1].getItems()[0].getTitle()).toBe(
+        assert.equal(lumine.workspace.getCenter().getPanes().length, 2);
+        assert.equal(lumine.workspace.getCenter().getPanes()[0], pane);
+        assert.equal(
+          lumine.workspace.getCenter().getPanes()[1].getItems()[0].getTitle(),
           item2.getTitle(),
         );
       }));
 
     describe("when tabs:open-in-new-window is fired", () => {
-      beforeEach(() => spyOn(transferScope, "openInNewWindow").and.resolveTo({}));
+      beforeEach((testContext) =>
+        testContext.mock.method(
+          transferScope,
+          "openInNewWindow",
+          ((value) => () => {
+            return Promise.resolve(value);
+          })({}),
+        ),
+      );
 
       it("passes the context target to the shared transfer scope without closing it first", () => {
         lumine.commands.dispatch(tabBar.tabForItem(item1).element, "tabs:open-in-new-window");
-        expect(transferScope.openInNewWindow).toHaveBeenCalledOnceWith(pane, item1);
-        expect(pane.getItems().length).toBe(3);
+        assert.deepEqual(
+          transferScope.openInNewWindow.mock.calls.map((call) => call.arguments),
+          [[pane, item1]],
+        );
+        assert.equal(pane.getItems().length, 3);
       });
 
       it("resets the width on every tab before transferring", () => {
         triggerMouseEvent("mouseenter", tabBar.element);
         lumine.commands.dispatch(tabBar.tabForItem(item1).element, "tabs:open-in-new-window");
-        expect(tabBar.tabAtIndex(0).element.style.maxWidth).toBe("");
-        expect(tabBar.tabAtIndex(1).element.style.maxWidth).toBe("");
+        assert.equal(tabBar.tabAtIndex(0).element.style.maxWidth, "");
+        assert.equal(tabBar.tabAtIndex(1).element.style.maxWidth, "");
       });
 
       it("uses the active tab when dispatched from the palette", () => {
         item2.pathURI = "fixture://active-transferable-item";
         lumine.commands.dispatch(pane.getElement(), "tabs:open-in-new-window");
-        expect(transferScope.openInNewWindow).toHaveBeenCalledOnceWith(pane, item2);
+        assert.deepEqual(
+          transferScope.openInNewWindow.mock.calls.map((call) => call.arguments),
+          [[pane, item2]],
+        );
       });
     });
   });
@@ -1163,10 +1262,10 @@ describe("TabBarView", () => {
       it("closes the active tab", async () => {
         lumine.commands.dispatch(paneElement, "tabs:close-tab");
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(2);
-        expect(pane.getItems().indexOf(item2)).toBe(-1);
-        expect(tabBar.getTabs().length).toBe(2);
-        expect(tabBar.element.textContent).not.toMatch("Item 2");
+        assert.equal(pane.getItems().length, 2);
+        assert.equal(pane.getItems().indexOf(item2), -1);
+        assert.equal(tabBar.getTabs().length, 2);
+        assert.doesNotMatch(tabBar.element.textContent, new RegExp("Item 2"));
       });
 
       it("does nothing if no tabs are open", async () => {
@@ -1176,8 +1275,8 @@ describe("TabBarView", () => {
         await flushMicrotasks();
         lumine.commands.dispatch(paneElement, "tabs:close-tab");
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(0);
-        expect(tabBar.getTabs().length).toBe(0);
+        assert.ok(pane.getItems().length === 0);
+        assert.ok(tabBar.getTabs().length === 0);
       });
     });
 
@@ -1185,10 +1284,10 @@ describe("TabBarView", () => {
       it("closes all other tabs except the active tab", async () => {
         lumine.commands.dispatch(paneElement, "tabs:close-other-tabs");
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(1);
-        expect(tabBar.getTabs().length).toBe(1);
-        expect(tabBar.element.textContent).not.toMatch("sample.js");
-        expect(tabBar.element.textContent).toMatch("Item 2");
+        assert.equal(pane.getItems().length, 1);
+        assert.equal(tabBar.getTabs().length, 1);
+        assert.doesNotMatch(tabBar.element.textContent, new RegExp("sample.js"));
+        assert.match(tabBar.element.textContent, new RegExp("Item 2"));
       }));
 
     describe("when tabs:close-tabs-to-right is fired", () =>
@@ -1196,18 +1295,18 @@ describe("TabBarView", () => {
         pane.activateItem(editor1);
         lumine.commands.dispatch(paneElement, "tabs:close-tabs-to-right");
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(2);
-        expect(tabBar.getTabs().length).toBe(2);
-        expect(tabBar.element.textContent).not.toMatch("Item 2");
-        expect(tabBar.element.textContent).toMatch("Item 1");
+        assert.equal(pane.getItems().length, 2);
+        assert.equal(tabBar.getTabs().length, 2);
+        assert.doesNotMatch(tabBar.element.textContent, new RegExp("Item 2"));
+        assert.match(tabBar.element.textContent, new RegExp("Item 1"));
       }));
 
     describe("when tabs:close-all-tabs is fired", () =>
       it("closes all the tabs", async () => {
-        expect(pane.getItems().length).toBeGreaterThan(0);
+        assert.ok(pane.getItems().length > 0);
         lumine.commands.dispatch(paneElement, "tabs:close-all-tabs");
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(0);
+        assert.ok(pane.getItems().length === 0);
       }));
 
     describe("when tabs:close-saved-tabs is fired", () =>
@@ -1215,12 +1314,12 @@ describe("TabBarView", () => {
         item1.fileState = "removed";
         lumine.commands.dispatch(paneElement, "tabs:close-saved-tabs");
         await flushMicrotasks();
-        expect(pane.getItems().length).toBe(1);
-        expect(pane.getItems()[0]).toBe(item1);
+        assert.equal(pane.getItems().length, 1);
+        assert.equal(pane.getItems()[0], item1);
       }));
 
     describe("when pane:close is fired", () =>
-      it("destroys all the tabs within the pane", async () => {
+      it("destroys all the tabs within the pane", async (testContext) => {
         const pane2 = (
           await lumine.workspace.copyPaneItem(pane.getActiveItem(), {
             sourcePane: pane,
@@ -1229,52 +1328,52 @@ describe("TabBarView", () => {
         ).pane;
         const tabBar2 = new TabBarView(pane2, "center", transferScope);
         const tab2 = tabBar2.tabAtIndex(0);
-        spyOn(tab2, "destroy");
+        testContext.mock.method(tab2, "destroy", () => {});
 
         await Promise.resolve(pane2.close());
-        expect(tab2.destroy).toHaveBeenCalled();
+        assert.ok(tab2.destroy.mock.callCount() > 0);
       }));
   });
 
   describe("when the tab bar is double clicked", () =>
-    it("opens a new empty editor", () => {
-      const newFileHandler = jasmine.createSpy("newFileHandler");
+    it("opens a new empty editor", (testContext) => {
+      const newFileHandler = testContext.mock.fn();
       lumine.commands.add(tabBar.element, "application:new-file", newFileHandler);
 
       triggerMouseEvent("dblclick", tabBar.getTabs()[0].element);
-      expect(newFileHandler.calls.count()).toBe(0);
+      assert.ok(newFileHandler.mock.callCount() === 0);
 
       triggerMouseEvent("dblclick", tabBar.element);
-      expect(newFileHandler.calls.count()).toBe(1);
+      assert.equal(newFileHandler.mock.callCount(), 1);
     }));
 
   describe("when the tab bar is right-clicked", () => {
     it("releases widths that a native context menu could otherwise strand", () => {
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
       triggerMouseEvent("mouseenter", tabBar.element);
-      expect(tabBar.tabAtIndex(0).element.style.maxWidth).not.toBe("");
+      assert.notEqual(tabBar.tabAtIndex(0).element.style.maxWidth, "");
 
       triggerClickEvent(tabBar.tabAtIndex(0).element, { button: 2 });
 
-      expect(tabBar.tabAtIndex(0).element.style.maxWidth).toBe("");
-      expect(tabBar.tabAtIndex(1).element.style.maxWidth).toBe("");
+      assert.equal(tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(tabBar.tabAtIndex(1).element.style.maxWidth, "");
     });
 
     it("adds the right-clicked class when right-clicked", () => {
       triggerClickEvent(tabBar.tabAtIndex(0).element, { button: 2 });
-      expect(tabBar.tabAtIndex(0).element.classList.contains("right-clicked")).toBe(true);
+      assert.equal(tabBar.tabAtIndex(0).element.classList.contains("right-clicked"), true);
       triggerClickEvent(tabBar.tabAtIndex(2).element, { button: 2 });
-      expect(tabBar.tabAtIndex(2).element.classList.contains("right-clicked")).toBe(true);
-      expect(tabBar.tabAtIndex(0).element.classList.contains("right-clicked")).toBe(false);
+      assert.equal(tabBar.tabAtIndex(2).element.classList.contains("right-clicked"), true);
+      assert.equal(tabBar.tabAtIndex(0).element.classList.contains("right-clicked"), false);
     });
 
     it("forgets the right-clicked tab when the bar's empty space is right-clicked", () => {
       triggerClickEvent(tabBar.tabAtIndex(0).element, { button: 2 });
-      expect(tabBar.interaction.contextTab).toBe(tabBar.tabAtIndex(0));
+      assert.equal(tabBar.interaction.contextTab, tabBar.tabAtIndex(0));
 
       triggerClickEvent(tabBar.element, { button: 2 });
-      expect(tabBar.interaction.contextTab).toBeUndefined();
-      expect(tabBar.tabAtIndex(0).element.classList.contains("right-clicked")).toBe(false);
+      assert.equal(tabBar.interaction.contextTab, undefined);
+      assert.equal(tabBar.tabAtIndex(0).element.classList.contains("right-clicked"), false);
     });
   });
 
@@ -1287,50 +1386,50 @@ describe("TabBarView", () => {
 
       describe("when the mouse wheel scrolls up", () => {
         it("changes the active tab to the previous tab", () => {
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(120));
-          expect(pane.getActiveItem()).toBe(editor1);
+          assert.equal(pane.getActiveItem(), editor1);
         });
 
         it("changes the active tab to the previous tab only after the wheelDelta crosses the threshold", () => {
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(50));
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(50));
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(50));
-          expect(pane.getActiveItem()).toBe(editor1);
+          assert.equal(pane.getActiveItem(), editor1);
         });
       });
 
       describe("when the mouse wheel scrolls down", () =>
         it("changes the active tab to the previous tab", () => {
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(-120));
-          expect(pane.getActiveItem()).toBe(item1);
+          assert.equal(pane.getActiveItem(), item1);
         }));
 
       describe("when the mouse wheel scrolls up and shift key is pressed", () =>
         it("does not change the active tab", () => {
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelPlusShiftEvent(120));
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
         }));
 
       describe("when the mouse wheel scrolls down and shift key is pressed", () =>
         it("does not change the active tab", () => {
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelPlusShiftEvent(-120));
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
         }));
 
       describe("when the tabScrolling is changed to false", () =>
         it("does not change the active tab when scrolling", () => {
           lumine.config.set("tabs.tabScrolling", false);
 
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(120));
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
         }));
     });
 
@@ -1339,16 +1438,16 @@ describe("TabBarView", () => {
 
       describe("when the mouse wheel scrolls up one unit", () =>
         it("does not change the active tab", () => {
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(120));
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
         }));
 
       describe("when the mouse wheel scrolls down one unit", () =>
         it("does not change the active tab", () => {
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
           tabBar.element.dispatchEvent(buildWheelEvent(-120));
-          expect(pane.getActiveItem()).toBe(item2);
+          assert.equal(pane.getActiveItem(), item2);
         }));
     });
   });
@@ -1358,20 +1457,20 @@ describe("TabBarView", () => {
 
     describe("when more than one tab is open", () =>
       it("shows the tab bar", () => {
-        expect(pane.getItems().length).toBe(3);
-        expect(tabBar.element).not.toHaveClass("hidden");
+        assert.equal(pane.getItems().length, 3);
+        assert.ok(!tabBar.element.classList.contains("hidden"));
       }));
 
     describe("when only one tab is open", () =>
       it("shows the tab bar", async () => {
-        expect(pane.getItems().length).toBe(3);
+        assert.equal(pane.getItems().length, 3);
 
         await pane.destroyItem(item1);
 
         await pane.destroyItem(item2);
 
-        expect(pane.getItems().length).toBe(1);
-        expect(tabBar.element).not.toHaveClass("hidden");
+        assert.equal(pane.getItems().length, 1);
+        assert.ok(!tabBar.element.classList.contains("hidden"));
       }));
   });
 
@@ -1380,20 +1479,20 @@ describe("TabBarView", () => {
 
     describe("when more than one tab is open", () =>
       it("shows the tab bar", () => {
-        expect(pane.getItems().length).toBe(3);
-        expect(tabBar.element).not.toHaveClass("hidden");
+        assert.equal(pane.getItems().length, 3);
+        assert.ok(!tabBar.element.classList.contains("hidden"));
       }));
 
     describe("when only one tab is open", () =>
       it("hides the tab bar", async () => {
-        expect(pane.getItems().length).toBe(3);
+        assert.equal(pane.getItems().length, 3);
 
         await pane.destroyItem(item1);
 
         await pane.destroyItem(item2);
 
-        expect(pane.getItems().length).toBe(1);
-        expect(tabBar.element).toHaveClass("hidden");
+        assert.equal(pane.getItems().length, 1);
+        assert.ok(tabBar.element.classList.contains("hidden"));
       }));
 
     describe("when there are multiple panes", () =>
@@ -1403,15 +1502,15 @@ describe("TabBarView", () => {
         const pane2 = pane.splitRight({ items: [item3, item4] });
         const tabBar2 = new TabBarView(pane2, "center", transferScope);
 
-        expect(tabBar.element).not.toHaveClass("hidden");
-        expect(tabBar2.element).not.toHaveClass("hidden");
+        assert.ok(!tabBar.element.classList.contains("hidden"));
+        assert.ok(!tabBar2.element.classList.contains("hidden"));
 
         await pane2.destroyItem(item3);
 
-        expect(pane2.getItems().length).toBe(1);
+        assert.equal(pane2.getItems().length, 1);
 
-        expect(tabBar.element).not.toHaveClass("hidden");
-        expect(tabBar2.element).toHaveClass("hidden");
+        assert.ok(!tabBar.element.classList.contains("hidden"));
+        assert.ok(tabBar2.element.classList.contains("hidden"));
       }));
   });
 
@@ -1436,14 +1535,14 @@ describe("TabBarView", () => {
           const tab = tabBar.tabForItem(editor);
 
           triggerMouseEvent("dblclick", tab.itemTitle);
-          expect(pane.getPendingItem()).toBe(editor);
-          expect(tab.element).toHaveClass("pending-tab");
-          expect(tab.itemTitle).toHaveClass("temp");
+          assert.equal(pane.getPendingItem(), editor);
+          assert.ok(tab.element.classList.contains("pending-tab"));
+          assert.ok(tab.itemTitle.classList.contains("temp"));
 
           triggerMouseEvent("dblclick", tab.itemTitle);
-          expect(pane.getPendingItem()).toBeNull();
-          expect(tab.element).not.toHaveClass("pending-tab");
-          expect(tab.itemTitle).not.toHaveClass("temp");
+          assert.equal(pane.getPendingItem(), null);
+          assert.ok(!tab.element.classList.contains("pending-tab"));
+          assert.ok(!tab.itemTitle.classList.contains("temp"));
         });
 
         it("makes the clicked tab pending and keeps the previous preview open", async () => {
@@ -1452,11 +1551,11 @@ describe("TabBarView", () => {
 
           triggerMouseEvent("dblclick", tabBar.tabForItem(editor).element);
 
-          expect(pane.getActiveItem()).toBe(editor);
-          expect(pane.getPendingItem()).toBe(editor);
-          expect(previous.isDestroyed()).toBe(false);
-          expect(tabBar.tabForItem(previous).element).not.toHaveClass("pending-tab");
-          expect(tabBar.tabForItem(previous).itemTitle).not.toHaveClass("temp");
+          assert.equal(pane.getActiveItem(), editor);
+          assert.equal(pane.getPendingItem(), editor);
+          assert.equal(previous.isDestroyed(), false);
+          assert.ok(!tabBar.tabForItem(previous).element.classList.contains("pending-tab"));
+          assert.ok(!tabBar.tabForItem(previous).itemTitle.classList.contains("temp"));
         });
 
         it("replaces a tab made pending when the next preview is opened", async () => {
@@ -1465,9 +1564,9 @@ describe("TabBarView", () => {
 
           const next = await lumine.workspace.open("sample2.txt", { pending: true });
 
-          expect(editor.isDestroyed()).toBe(true);
-          expect(tabBar.tabForItem(editor)).toBeUndefined();
-          expect(pane.getPendingItem()).toBe(next);
+          assert.equal(editor.isDestroyed(), true);
+          assert.equal(tabBar.tabForItem(editor), undefined);
+          assert.equal(pane.getPendingItem(), next);
         });
 
         it("clears pending on edits even after the item has terminated pending before", async () => {
@@ -1475,13 +1574,13 @@ describe("TabBarView", () => {
           const tab = tabBar.tabForItem(editor);
           editor.terminatePendingState();
           triggerMouseEvent("dblclick", tab.element);
-          expect(pane.getPendingItem()).toBe(editor);
+          assert.equal(pane.getPendingItem(), editor);
 
           editor.insertText("x");
 
-          expect(pane.getPendingItem()).toBeNull();
-          expect(tab.element).not.toHaveClass("pending-tab");
-          expect(tab.itemTitle).not.toHaveClass("temp");
+          assert.equal(pane.getPendingItem(), null);
+          assert.ok(!tab.element.classList.contains("pending-tab"));
+          assert.ok(!tab.itemTitle.classList.contains("temp"));
         });
 
         it("ignores the close icon and context or non-primary double clicks", async () => {
@@ -1494,8 +1593,8 @@ describe("TabBarView", () => {
           triggerMouseEvent("dblclick", tab.element, { button: 1 });
           triggerMouseEvent("dblclick", tab.element, { button: 2 });
 
-          expect(pane.getPendingItem()).toBeNull();
-          expect(editor.isDestroyed()).toBe(false);
+          assert.equal(pane.getPendingItem(), null);
+          assert.equal(editor.isDestroyed(), false);
         });
       });
 
@@ -1506,9 +1605,12 @@ describe("TabBarView", () => {
           editor1 = o;
 
           pane.activateItem(editor1);
-          expect(tabBar.element.querySelectorAll(".tab .temp").length).toBe(1);
-          expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).toHaveClass(
-            "temp",
+          assert.equal(tabBar.element.querySelectorAll(".tab .temp").length, 1);
+          assert.ok(
+            tabBar.element
+              .querySelectorAll(".tab")[0]
+              .querySelector(".title")
+              .classList.contains("temp"),
           );
         }));
 
@@ -1519,17 +1621,17 @@ describe("TabBarView", () => {
           editor1 = o;
 
           pane.activateItem(editor1);
-          expect(isPending(editor1)).toBe(true);
+          assert.equal(isPending(editor1), true);
           lumine.commands.dispatch(
             lumine.workspace.getActivePane().getElement(),
             "pane:toggle-pending-item",
           );
-          expect(isPending(editor1)).toBe(false);
-          expect(tabBar.tabForItem(editor1).element).not.toHaveClass("pending-tab");
+          assert.equal(isPending(editor1), false);
+          assert.ok(!tabBar.tabForItem(editor1).element.classList.contains("pending-tab"));
 
           lumine.commands.dispatch(pane.getElement(), "pane:toggle-pending-item");
-          expect(isPending(editor1)).toBe(true);
-          expect(tabBar.tabForItem(editor1).element).toHaveClass("pending-tab");
+          assert.equal(isPending(editor1), true);
+          assert.ok(tabBar.tabForItem(editor1).element.classList.contains("pending-tab"));
         }));
 
       describe("when there is a temp tab already", () => {
@@ -1541,9 +1643,11 @@ describe("TabBarView", () => {
           editor1 = o;
           await lumine.workspace.open("sample2.txt", { pending: true }).then((o) => (editor2 = o));
 
-          expect(editor1.isDestroyed()).toBe(true);
-          expect(tabBar.tabForItem(editor1)).toBeUndefined();
-          expect(tabBar.tabForItem(editor2).element.querySelector(".title")).toHaveClass("temp");
+          assert.equal(editor1.isDestroyed(), true);
+          assert.equal(tabBar.tabForItem(editor1), undefined);
+          assert.ok(
+            tabBar.tabForItem(editor2).element.querySelector(".title").classList.contains("temp"),
+          );
         });
 
         it("makes the tab permanent when double-clicking the tab", async () => {
@@ -1551,10 +1655,12 @@ describe("TabBarView", () => {
           editor2 = o;
 
           pane.activateItem(editor2);
-          expect(tabBar.tabForItem(editor2).element.querySelector(".title")).toHaveClass("temp");
+          assert.ok(
+            tabBar.tabForItem(editor2).element.querySelector(".title").classList.contains("temp"),
+          );
           triggerMouseEvent("dblclick", tabBar.tabForItem(editor2).element, { button: 0 });
-          expect(tabBar.tabForItem(editor2).element.querySelector(".title")).not.toHaveClass(
-            "temp",
+          assert.ok(
+            !tabBar.tabForItem(editor2).element.querySelector(".title").classList.contains("temp"),
           );
         });
       });
@@ -1566,10 +1672,17 @@ describe("TabBarView", () => {
           editor1 = o;
           pane.activateItem(editor1);
           editor1.insertText("x");
-          await advanceClock(editor1.buffer.stoppedChangingDelay);
+          await conditionPromise(
+            () =>
+              !tabBar
+                .tabForItem(editor1)
+                .element.querySelector(".title")
+                .classList.contains("temp"),
+            "permanent tab",
+          );
 
-          expect(tabBar.tabForItem(editor1).element.querySelector(".title")).not.toHaveClass(
-            "temp",
+          assert.ok(
+            !tabBar.tabForItem(editor1).element.querySelector(".title").classList.contains("temp"),
           );
         }));
 
@@ -1583,8 +1696,8 @@ describe("TabBarView", () => {
           pane.activateItem(editor1);
           await editor1.save();
 
-          expect(tabBar.tabForItem(editor1).element.querySelector(".title")).not.toHaveClass(
-            "temp",
+          assert.ok(
+            !tabBar.tabForItem(editor1).element.querySelector(".title").classList.contains("temp"),
           );
         }));
 
@@ -1605,15 +1718,20 @@ describe("TabBarView", () => {
           ).pane;
           const tabBar2 = new TabBarView(pane2, "center", transferScope);
           const newEditor = pane2.getActiveItem();
-          expect(isPending(newEditor)).toBe(false);
-          expect(tabBar2.tabForItem(newEditor).element.querySelector(".title")).not.toHaveClass(
-            "temp",
+          assert.equal(isPending(newEditor), false);
+          assert.ok(
+            !tabBar2
+              .tabForItem(newEditor)
+              .element.querySelector(".title")
+              .classList.contains("temp"),
           );
         });
 
         it("keeps the pending tab in the old pane", () => {
-          expect(isPending(editor1)).toBe(true);
-          expect(tabBar.tabForItem(editor1).element.querySelector(".title")).toHaveClass("temp");
+          assert.equal(isPending(editor1), true);
+          assert.ok(
+            tabBar.tabForItem(editor1).element.querySelector(".title").classList.contains("temp"),
+          );
         });
       });
 
@@ -1630,9 +1748,12 @@ describe("TabBarView", () => {
           pane.moveItemToPane(editor1, pane2, 0);
           pane2.activateItem(editor1);
 
-          expect(
-            tabBar2.tabForItem(pane2.getActiveItem()).element.querySelector(".title"),
-          ).not.toHaveClass("temp");
+          assert.ok(
+            !tabBar2
+              .tabForItem(pane2.getActiveItem())
+              .element.querySelector(".title")
+              .classList.contains("temp"),
+          );
         }));
     });
   }
@@ -1647,31 +1768,37 @@ describe("TabBarView", () => {
       return tabBar.tabForItem(item);
     };
 
-    beforeEach(async () => {
+    beforeEach(async (testContext) => {
       const tabsPackage = await lumine.packages.loadPackage("tabs");
       tabsPackage.activateStylesheets();
-      jasmine.attachToDOM(tabBar.element);
+      globalThis.attachToDOM(tabBar.element);
       tab = tabBar.tabForItem(editor1);
-      spyOn(tab, "setupVcsStatus").and.callThrough();
-      spyOn(tab, "updateVcsStatus").and.callThrough();
+      testContext.mock.method(tab, "setupVcsStatus");
+      testContext.mock.method(tab, "updateVcsStatus");
 
       tab1 = tabBar.tabForItem(item1);
       tab1.path = "/some/path/outside/the/repository";
-      spyOn(tab1, "updateVcsStatus").and.callThrough();
+      testContext.mock.method(tab1, "updateVcsStatus");
 
       // Mock the repository
-      repository = jasmine.createSpyObj("repo", [
-        "getWorkingDirectory",
-        "isPathIgnoredCached",
-        "getPathStatusSummary",
-        "getStatusSnapshot",
-        "ensureStatusSnapshot",
-      ]);
-      repository.getWorkingDirectory.and.returnValue(lumine.project.getPaths()[0]);
-      repository.getStatusSnapshot.and.returnValue({ initialized: true });
-      repository.ensureStatusSnapshot.and.resolveTo({ initialized: true });
+      repository = {
+        getWorkingDirectory: testContext.mock.fn(),
+        isPathIgnoredCached: testContext.mock.fn(),
+        getPathStatusSummary: testContext.mock.fn(),
+        getStatusSnapshot: testContext.mock.fn(),
+        ensureStatusSnapshot: testContext.mock.fn(),
+      };
+      repository.getWorkingDirectory.mock.mockImplementation(
+        ((value) => () => {
+          return value;
+        })(lumine.project.getPaths()[0]),
+      );
+      const returnValue = { initialized: true };
+      repository.getStatusSnapshot.mock.mockImplementation(() => returnValue);
+      const response = { initialized: true };
+      repository.ensureStatusSnapshot.mock.mockImplementation(async () => response);
       repository.onDidDestroy = () => ({ dispose() {} });
-      spyOn(lumine.repositories, "retain").and.callFake(() => ({ dispose() {} }));
+      testContext.mock.method(lumine.repositories, "retain", () => ({ dispose() {} }));
       repository.onDidChangeStatusSnapshot = function (callback) {
         if (this.changeStatusSnapshotCallbacks == null) {
           this.changeStatusSnapshotCallbacks = [];
@@ -1686,10 +1813,10 @@ describe("TabBarView", () => {
       };
 
       // Mock the repository registry to pretend we are working within a repository.
-      spyOn(lumine.repositories, "getForPath").and.callFake((filePath) =>
+      testContext.mock.method(lumine.repositories, "getForPath", (filePath) =>
         filePath === tab1.path ? null : repository,
       );
-      spyOn(lumine.repositories, "resolveForPath").and.callFake((filePath) =>
+      testContext.mock.method(lumine.repositories, "resolveForPath", (filePath) =>
         Promise.resolve(filePath === tab1.path ? null : repository),
       );
 
@@ -1703,348 +1830,398 @@ describe("TabBarView", () => {
             ? repository.changeStatusSnapshotCallbacks.length
             : undefined) > 0,
       );
-      await conditionPromise(() => tab.updateVcsStatus.calls.count() > 1);
+      await conditionPromise(() => tab.updateVcsStatus.mock.callCount() > 1);
     });
 
     afterEach(() => {
-      // The outer suite resets the project before Jasmine removes spies. Its
+      // The outer suite resets the project before the test mocks are restored. Its
       // repository registry must see real repositories during that teardown.
-      lumine.repositories.getForPath.and.callThrough();
-      lumine.repositories.resolveForPath.and.callThrough();
+      lumine.repositories.getForPath.mock.restore();
+      lumine.repositories.resolveForPath.mock.restore();
     });
 
     describe("when working inside a VCS repository", () => {
-      it("colors an ignored tab before inserting it into the tab bar", () => {
-        repository.isPathIgnoredCached.and.returnValue(true);
+      it("colors an ignored tab before inserting it into the tab bar", (testContext) => {
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         const item = new TestView("Ignored Item");
         item.getPath = () => path.join(lumine.project.getPaths()[0], "ignored.txt");
         const originalInsert = tabBar.insertTabAtIndex.bind(tabBar);
-        spyOn(tabBar, "insertTabAtIndex").and.callFake((newTab, index) => {
-          expect(newTab.element.isConnected).toBe(false);
-          expect(newTab.itemTitle).toHaveClass("status-ignored");
+        testContext.mock.method(tabBar, "insertTabAtIndex", (newTab, index) => {
+          assert.equal(newTab.element.isConnected, false);
+          assert.ok(newTab.itemTitle.classList.contains("status-ignored"));
           return originalInsert(newTab, index);
         });
 
         pane.addItem(item);
 
-        expect(tabBar.insertTabAtIndex).toHaveBeenCalled();
-        expect(repository.ensureStatusSnapshot).not.toHaveBeenCalled();
+        assert.ok(tabBar.insertTabAtIndex.mock.callCount() > 0);
+        assert.equal(repository.ensureStatusSnapshot.mock.callCount(), 0);
       });
 
       it("keeps the title visible while discovering its repository and first snapshot", async () => {
-        lumine.repositories.getForPath.and.returnValue(null);
-        repository.getStatusSnapshot.and.returnValue({ initialized: false });
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
+        const returnValue = { initialized: false };
+        repository.getStatusSnapshot.mock.mockImplementation(() => returnValue);
         let resolveRepository, resolveSnapshot;
-        lumine.repositories.resolveForPath.and.returnValue(
-          new Promise((resolve) => (resolveRepository = resolve)),
-        );
-        repository.ensureStatusSnapshot.and.returnValue(
-          new Promise((resolve) => (resolveSnapshot = resolve)),
+        const pendingResult = new Promise((resolve) => (resolveRepository = resolve));
+        lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
+        repository.ensureStatusSnapshot.mock.mockImplementation(
+          ((value) => () => {
+            return value;
+          })(new Promise((resolve) => (resolveSnapshot = resolve))),
         );
         const newTab = createFileTab();
         const setup = newTab.setupVcsStatus();
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
-        expect(newTab.itemTitle.offsetWidth).toBeGreaterThan(0);
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
+        assert.ok(newTab.itemTitle.offsetWidth > 0);
 
         resolveRepository(repository);
         await flushMicrotasks();
-        expect(repository.ensureStatusSnapshot).toHaveBeenCalled();
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+        assert.ok(repository.ensureStatusSnapshot.mock.callCount() > 0);
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
 
-        repository.isPathIgnoredCached.and.returnValue(true);
-        repository.getStatusSnapshot.and.returnValue({ initialized: true });
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
+        repository.getStatusSnapshot.mock.mockImplementation(
+          ((value) => () => {
+            return value;
+          })({ initialized: true }),
+        );
         resolveSnapshot();
         await setup;
 
-        expect(newTab.itemTitle).toHaveClass("status-ignored");
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+        assert.ok(newTab.itemTitle.classList.contains("status-ignored"));
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
       });
 
       it("shows a non-Git title immediately while discovery is still pending", async () => {
         const filePath = path.join(temp.mkdirSync("tabs-outside-git-"), "[c] main_exp.dat");
         fs.writeFileSync(filePath, "sample text");
-        lumine.repositories.getForPath.and.returnValue(null);
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
         let resolveRepository;
-        lumine.repositories.resolveForPath.and.returnValue(
-          new Promise((resolve) => (resolveRepository = resolve)),
-        );
+        const pendingResult = new Promise((resolve) => (resolveRepository = resolve));
+        lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
 
         const editor = await lumine.workspace.open(filePath);
         const newTab = tabBar.tabForItem(editor);
         const setup = newTab.setupVcsStatus();
 
-        expect(newTab.itemTitle.textContent).toBe("[c] main_exp.dat");
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+        assert.equal(newTab.itemTitle.textContent, "[c] main_exp.dat");
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
         await new Promise(requestAnimationFrame);
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
 
         resolveRepository(null);
         await setup;
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
-        expect(newTab.itemTitle).not.toHaveClass("status-ignored");
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
+        assert.ok(!newTab.itemTitle.classList.contains("status-ignored"));
       });
 
       it("keeps an ordinary title when discovery finds no repository", async () => {
-        lumine.repositories.getForPath.and.returnValue(null);
-        lumine.repositories.resolveForPath.and.resolveTo(null);
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
+        lumine.repositories.resolveForPath.mock.mockImplementation(async () => null);
 
         const newTab = createFileTab();
         await newTab.setupVcsStatus();
 
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
-        expect(newTab.itemTitle).not.toHaveClass("status-ignored");
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
+        assert.ok(!newTab.itemTitle.classList.contains("status-ignored"));
       });
 
       it("keeps a non-Git title visible through repeated registry discoveries", async () => {
-        lumine.repositories.getForPath.and.returnValue(null);
-        lumine.repositories.resolveForPath.and.resolveTo(null);
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
+        lumine.repositories.resolveForPath.mock.mockImplementation(async () => null);
         const newTab = createFileTab();
         await newTab.setupVcsStatus();
 
         for (let i = 0; i < 3; i++) {
           let resolveRepository;
-          lumine.repositories.resolveForPath.and.returnValue(
-            new Promise((resolve) => (resolveRepository = resolve)),
-          );
+          const pendingResult = new Promise((resolve) => (resolveRepository = resolve));
+          lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
           lumine.repositories.emitter.emit("did-change", {});
 
-          expect(newTab.itemTitle.textContent).toBe("[c] main_exp.dat");
-          expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+          assert.equal(newTab.itemTitle.textContent, "[c] main_exp.dat");
+          assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
           resolveRepository(null);
           await flushMicrotasks();
-          expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+          assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
         }
       });
 
       it("keeps the last Git color while resolving the same path again", async () => {
-        repository.isPathIgnoredCached.and.returnValue(true);
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         tab.updateVcsStatus(repository);
-        lumine.repositories.getForPath.and.returnValue(null);
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
         let resolveRepository;
-        lumine.repositories.resolveForPath.and.returnValue(
-          new Promise((resolve) => (resolveRepository = resolve)),
-        );
+        const pendingResult = new Promise((resolve) => (resolveRepository = resolve));
+        lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
 
         const setup = tab.setupVcsStatus();
 
-        expect(tab.itemTitle).toHaveClass("status-ignored");
-        expect(getComputedStyle(tab.itemTitle).visibility).toBe("visible");
+        assert.ok(tab.itemTitle.classList.contains("status-ignored"));
+        assert.equal(getComputedStyle(tab.itemTitle).visibility, "visible");
         resolveRepository(null);
         await setup;
-        expect(tab.itemTitle).not.toHaveClass("status-ignored");
-        expect(getComputedStyle(tab.itemTitle).visibility).toBe("visible");
+        assert.ok(!tab.itemTitle.classList.contains("status-ignored"));
+        assert.equal(getComputedStyle(tab.itemTitle).visibility, "visible");
       });
 
       it("keeps an unsaved title visible when its first path is resolved", async () => {
-        expect(getComputedStyle(tab1.itemTitle).visibility).toBe("visible");
-        lumine.repositories.getForPath.and.returnValue(null);
+        assert.equal(getComputedStyle(tab1.itemTitle).visibility, "visible");
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
         let resolveRepository;
-        lumine.repositories.resolveForPath.and.returnValue(
-          new Promise((resolve) => (resolveRepository = resolve)),
-        );
+        const pendingResult = new Promise((resolve) => (resolveRepository = resolve));
+        lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
 
         const setup = tab1.setupVcsStatus();
 
-        expect(getComputedStyle(tab1.itemTitle).visibility).toBe("visible");
+        assert.equal(getComputedStyle(tab1.itemTitle).visibility, "visible");
         resolveRepository(null);
         await setup;
-        expect(getComputedStyle(tab1.itemTitle).visibility).toBe("visible");
+        assert.equal(getComputedStyle(tab1.itemTitle).visibility, "visible");
       });
 
       it("does not apply a Git color from an obsolete startup lookup", async () => {
-        lumine.repositories.getForPath.and.returnValue(null);
-        repository.isPathIgnoredCached.and.returnValue(true);
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         let resolveFirst, resolveCurrent;
-        lumine.repositories.resolveForPath.and.returnValue(
-          new Promise((resolve) => (resolveFirst = resolve)),
-        );
+        const pendingResult = new Promise((resolve) => (resolveFirst = resolve));
+        lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
         const newTab = createFileTab();
-        lumine.repositories.resolveForPath.and.returnValue(
-          new Promise((resolve) => (resolveCurrent = resolve)),
+        lumine.repositories.resolveForPath.mock.mockImplementation(
+          ((value) => () => {
+            return value;
+          })(new Promise((resolve) => (resolveCurrent = resolve))),
         );
         const setup = newTab.setupVcsStatus();
 
         resolveFirst(repository);
         await flushMicrotasks();
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
-        expect(newTab.itemTitle).not.toHaveClass("status-ignored");
-        expect(newTab.repoSubscriptions).toBeUndefined();
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
+        assert.ok(!newTab.itemTitle.classList.contains("status-ignored"));
+        assert.equal(newTab.repoSubscriptions, undefined);
         resolveCurrent(null);
         await setup;
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
       });
 
-      it("keeps the title visible if the first snapshot fails", async () => {
-        repository.getStatusSnapshot.and.returnValue({ initialized: false });
+      it("keeps the title visible if the first snapshot fails", async (testContext) => {
+        const returnValue = { initialized: false };
+        repository.getStatusSnapshot.mock.mockImplementation(() => returnValue);
         const error = new Error("Git unavailable");
-        repository.ensureStatusSnapshot.and.rejectWith(error);
-        spyOn(console, "error");
+        repository.ensureStatusSnapshot.mock.mockImplementation(
+          ((value) => () => {
+            return Promise.reject(value);
+          })(error),
+        );
+        testContext.mock.method(console, "error", () => {});
 
         const newTab = createFileTab();
         await newTab.setupVcsStatus();
 
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
-        expect(console.error).toHaveBeenCalledWith("Unable to load tab Git status", error);
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
+        assert.ok(
+          console.error.mock.calls.some((call) =>
+            isDeepStrictEqual(call.arguments, ["Unable to load tab Git status", error]),
+          ),
+        );
 
-        repository.getStatusSnapshot.and.returnValue({ initialized: true });
-        repository.isPathIgnoredCached.and.returnValue(true);
+        repository.getStatusSnapshot.mock.mockImplementation(
+          ((value) => () => {
+            return value;
+          })({ initialized: true }),
+        );
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         repository.emitDidChangeStatusSnapshot();
         await conditionPromise(() => newTab.itemTitle.classList.contains("status-ignored"));
 
-        repository.getStatusSnapshot.and.returnValue({ initialized: false });
+        repository.getStatusSnapshot.mock.mockImplementation(
+          ((value) => () => {
+            return value;
+          })({ initialized: false }),
+        );
         const retry = newTab.setupVcsStatus();
-        expect(newTab.itemTitle).toHaveClass("status-ignored");
-        expect(getComputedStyle(newTab.itemTitle).visibility).toBe("visible");
+        assert.ok(newTab.itemTitle.classList.contains("status-ignored"));
+        assert.equal(getComputedStyle(newTab.itemTitle).visibility, "visible");
         await retry;
-        expect(newTab.itemTitle).toHaveClass("status-ignored");
+        assert.ok(newTab.itemTitle.classList.contains("status-ignored"));
       });
 
       it("discards an old snapshot when the item's path changes", async () => {
-        repository.isPathIgnoredCached.and.returnValue(true);
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         tab.updateVcsStatus(repository);
-        repository.getStatusSnapshot.and.returnValue({ initialized: false });
+        const returnValue = { initialized: false };
+        repository.getStatusSnapshot.mock.mockImplementation(() => returnValue);
         let resolveSnapshot;
-        repository.ensureStatusSnapshot.and.returnValue(
-          new Promise((resolve) => (resolveSnapshot = resolve)),
-        );
+        const pendingResult = new Promise((resolve) => (resolveSnapshot = resolve));
+        repository.ensureStatusSnapshot.mock.mockImplementation(() => pendingResult);
         const oldSetup = tab.setupVcsStatus();
         await flushMicrotasks();
         tab.path = tab1.path;
         const setup = tab.setupVcsStatus();
-        expect(tab.itemTitle).not.toHaveClass("status-ignored");
-        expect(getComputedStyle(tab.itemTitle).visibility).toBe("visible");
+        assert.ok(!tab.itemTitle.classList.contains("status-ignored"));
+        assert.equal(getComputedStyle(tab.itemTitle).visibility, "visible");
         await setup;
 
-        repository.isPathIgnoredCached.and.returnValue(true);
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         resolveSnapshot();
         await oldSetup;
 
-        expect(tab.itemTitle).not.toHaveClass("status-ignored");
-        expect(getComputedStyle(tab.itemTitle).visibility).toBe("visible");
-        expect(tab.repoSubscriptions).toBeNull();
+        assert.ok(!tab.itemTitle.classList.contains("status-ignored"));
+        assert.equal(getComputedStyle(tab.itemTitle).visibility, "visible");
+        assert.equal(tab.repoSubscriptions, null);
       });
 
       it("discards repository discovery after the tab is destroyed", async () => {
-        lumine.repositories.getForPath.and.returnValue(null);
+        lumine.repositories.getForPath.mock.mockImplementation(() => null);
         let resolveRepository;
-        lumine.repositories.resolveForPath.and.returnValue(
-          new Promise((resolve) => (resolveRepository = resolve)),
-        );
+        const pendingResult = new Promise((resolve) => (resolveRepository = resolve));
+        lumine.repositories.resolveForPath.mock.mockImplementation(() => pendingResult);
         const setup = tab.setupVcsStatus();
         tab.destroy();
 
         resolveRepository(repository);
         await setup;
 
-        expect(repository.ensureStatusSnapshot).not.toHaveBeenCalled();
-        expect(tab.repoSubscriptions).toBeNull();
+        assert.equal(repository.ensureStatusSnapshot.mock.callCount(), 0);
+        assert.equal(tab.repoSubscriptions, null);
       });
 
       it("adds custom style for new items", () => {
-        repository.getPathStatusSummary.and.returnValue({
+        const returnValue = {
           source: "cache",
           conflicted: false,
           modified: false,
           added: true,
-        });
+        };
+        repository.getPathStatusSummary.mock.mockImplementation(() => returnValue);
         tab.updateVcsStatus(repository);
-        expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title")).toHaveClass(
-          "status-added",
+        assert.ok(
+          tabBar.element
+            .querySelectorAll(".tab")[1]
+            .querySelector(".title")
+            .classList.contains("status-added"),
         );
       });
 
       it("adds custom style for modified items", () => {
-        repository.getPathStatusSummary.and.returnValue({
+        const returnValue = {
           source: "cache",
           conflicted: false,
           modified: true,
           added: false,
-        });
+        };
+        repository.getPathStatusSummary.mock.mockImplementation(() => returnValue);
         tab.updateVcsStatus(repository);
-        expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title")).toHaveClass(
-          "status-modified",
+        assert.ok(
+          tabBar.element
+            .querySelectorAll(".tab")[1]
+            .querySelector(".title")
+            .classList.contains("status-modified"),
         );
       });
 
       it("adds custom style for conflicted items", () => {
-        repository.getPathStatusSummary.and.returnValue({
+        const returnValue = {
           source: "snapshot",
           conflicted: true,
           modified: false,
           added: false,
-        });
+        };
+        repository.getPathStatusSummary.mock.mockImplementation(() => returnValue);
         tab.updateVcsStatus(repository);
-        expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title")).toHaveClass(
-          "status-conflicted",
+        assert.ok(
+          tabBar.element
+            .querySelectorAll(".tab")[1]
+            .querySelector(".title")
+            .classList.contains("status-conflicted"),
         );
       });
 
       it("adds custom style for ignored items", () => {
-        repository.isPathIgnoredCached.and.returnValue(true);
+        repository.isPathIgnoredCached.mock.mockImplementation(() => true);
         tab.updateVcsStatus(repository);
-        expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title")).toHaveClass(
-          "status-ignored",
+        assert.ok(
+          tabBar.element
+            .querySelectorAll(".tab")[1]
+            .querySelector(".title")
+            .classList.contains("status-ignored"),
         );
       });
 
       it("does not add any styles for items not in the repository", () => {
-        expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).not.toHaveClass(
-          "status-added",
+        assert.ok(
+          !tabBar.element
+            .querySelectorAll(".tab")[0]
+            .querySelector(".title")
+            .classList.contains("status-added"),
         );
-        expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).not.toHaveClass(
-          "status-modified",
+        assert.ok(
+          !tabBar.element
+            .querySelectorAll(".tab")[0]
+            .querySelector(".title")
+            .classList.contains("status-modified"),
         );
-        expect(tabBar.element.querySelectorAll(".tab")[0].querySelector(".title")).not.toHaveClass(
-          "status-ignored",
+        assert.ok(
+          !tabBar.element
+            .querySelectorAll(".tab")[0]
+            .querySelector(".title")
+            .classList.contains("status-ignored"),
         );
       });
     });
 
     describe("when changes in item statuses are notified", () => {
       it("updates status for items in the repository without synchronous fan-out", async () => {
-        tab.updateVcsStatus.calls.reset();
+        tab.updateVcsStatus.mock.resetCalls();
         repository.emitDidChangeStatusSnapshot();
-        expect(tab.updateVcsStatus.calls.count()).toEqual(0);
-        await conditionPromise(() => tab.updateVcsStatus.calls.count() > 0);
-        expect(tab.updateVcsStatus.calls.count()).toEqual(1);
+        assert.deepEqual(tab.updateVcsStatus.mock.callCount(), 0);
+        await conditionPromise(() => tab.updateVcsStatus.mock.callCount() > 0);
+        assert.deepEqual(tab.updateVcsStatus.mock.callCount(), 1);
       });
 
       it("updates the status of an item if it has changed", async () => {
-        expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title")).not.toHaveClass(
-          "status-modified",
+        assert.ok(
+          !tabBar.element
+            .querySelectorAll(".tab")[1]
+            .querySelector(".title")
+            .classList.contains("status-modified"),
         );
-        repository.getPathStatusSummary.and.returnValue({
+        const returnValue = {
           source: "cache",
           conflicted: false,
           modified: true,
           added: false,
-        });
-        const updateCount = tab.updateVcsStatus.calls.count();
+        };
+        repository.getPathStatusSummary.mock.mockImplementation(() => returnValue);
+        const updateCount = tab.updateVcsStatus.mock.callCount();
         repository.emitDidChangeStatusSnapshot();
-        await conditionPromise(() => tab.updateVcsStatus.calls.count() > updateCount);
-        expect(tabBar.element.querySelectorAll(".tab")[1].querySelector(".title")).toHaveClass(
-          "status-modified",
+        await conditionPromise(() => tab.updateVcsStatus.mock.callCount() > updateCount);
+        assert.ok(
+          tabBar.element
+            .querySelectorAll(".tab")[1]
+            .querySelector(".title")
+            .classList.contains("status-modified"),
         );
       });
 
       it("does not update status for items not in the repository", () => {
-        tab1.updateVcsStatus.calls.reset();
+        tab1.updateVcsStatus.mock.resetCalls();
         repository.emitDidChangeStatusSnapshot();
-        expect(tab1.updateVcsStatus.calls.count()).toEqual(0);
+        assert.deepEqual(tab1.updateVcsStatus.mock.callCount(), 0);
       });
     });
 
     describe("when an item is saved", () => {
       it("does not update VCS subscription if the item's path remains the same", () => {
-        tab.setupVcsStatus.calls.reset();
+        tab.setupVcsStatus.mock.resetCalls();
         tab.item.buffer.emitter.emit("did-save", { path: tab.path });
-        expect(tab.setupVcsStatus.calls.count()).toBe(0);
+        assert.ok(tab.setupVcsStatus.mock.callCount() === 0);
       });
 
       it("updates VCS subscription if the item's path has changed", () => {
-        tab.setupVcsStatus.calls.reset();
+        tab.setupVcsStatus.mock.resetCalls();
         tab.item.buffer.emitter.emit("did-save", { path: "/some/other/path" });
-        expect(tab.setupVcsStatus.calls.count()).toBe(1);
+        assert.equal(tab.setupVcsStatus.mock.callCount(), 1);
       });
     });
 
@@ -2058,12 +2235,12 @@ describe("TabBarView", () => {
           const dock = lumine.workspace.getLeftDock();
           const dockElement = dock.getElement();
           const item = new TestView("Dock Item 1");
-          expect(dockElement.querySelectorAll(".tab").length).toBe(0);
+          assert.ok(dockElement.querySelectorAll(".tab").length === 0);
           pane = dock.getActivePane();
           pane.activateItem(item);
-          expect(dockElement.querySelectorAll(".tab").length).toBe(1);
+          assert.equal(dockElement.querySelectorAll(".tab").length, 1);
           pane.destroyItem(item);
-          expect(dockElement.querySelectorAll(".tab").length).toBe(0);
+          assert.ok(dockElement.querySelectorAll(".tab").length === 0);
         });
       });
     }

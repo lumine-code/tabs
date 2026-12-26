@@ -18,7 +18,10 @@
   "files": [
     "lib",
     "menus",
-    "spec",
+    "test/integration",
+    "spec/fixtures",
+    "spec/event-helpers.js",
+    "test/unit",
     "styles",
     "THIRD_PARTY_NOTICES"
   ],
@@ -26,7 +29,9 @@
     "lumine": "^1.0.0"
   },
   "scripts": {
-    "test": "lumine --test spec",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "node --test \"test/unit/**/*.test.js\"",
+    "test:integration": "lumine --test test/integration",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

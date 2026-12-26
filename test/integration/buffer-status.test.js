@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -18,7 +20,7 @@ describe("tab titles with unsaved buffers", () => {
       isPathIgnoredCached: () => ignored,
       onDidChangeStatusSnapshot: () => new Disposable(),
     };
-    const main = (await lumine.packages.activatePackage(path.join(__dirname, ".."))).mainModule;
+    const main = (await lumine.packages.activatePackage(path.join(__dirname, "../.."))).mainModule;
     editor = await lumine.workspace.open(filePath);
     const pane = lumine.workspace.paneForItem(editor);
     tab = [...main.tabBarViews.values()].find((bar) => bar.pane === pane).tabForItem(editor);
@@ -38,13 +40,13 @@ describe("tab titles with unsaved buffers", () => {
 
   it("colors an edit before saving and clears the color after undo", async () => {
     editor.insertText("changed");
-    expect(tab.itemTitle).toHaveClass("status-modified");
-    expect(tab.element.dataset.fileState).toBe("modified");
-    expect(fs.readFileSync(editor.getPath(), "utf8")).toBe("original\n");
+    assert.ok(tab.itemTitle.classList.contains("status-modified"));
+    assert.equal(tab.element.dataset.fileState, "modified");
+    assert.equal(fs.readFileSync(editor.getPath(), "utf8"), "original\n");
     editor.undo();
     await flushMicrotasks();
-    expect(tab.itemTitle).not.toHaveClass("status-modified");
-    expect(tab.element.dataset.fileState).toBe("unmodified");
+    assert.ok(!tab.itemTitle.classList.contains("status-modified"));
+    assert.equal(tab.element.dataset.fileState, "unmodified");
   });
 
   for (const status of ["added", "conflicted", "ignored"]) {
@@ -53,8 +55,8 @@ describe("tab titles with unsaved buffers", () => {
       ignored = status === "ignored";
       tab.updateVcsStatus(repository);
       editor.insertText("changed");
-      expect(tab.itemTitle).toHaveClass(`status-${status}`);
-      expect(tab.itemTitle).not.toHaveClass("status-modified");
+      assert.ok(tab.itemTitle.classList.contains(`status-${status}`));
+      assert.ok(!tab.itemTitle.classList.contains("status-modified"));
     });
   }
 
@@ -64,15 +66,15 @@ describe("tab titles with unsaved buffers", () => {
     editor.insertText("changed");
     editor.undo();
     await flushMicrotasks();
-    expect(tab.element.dataset.fileState).toBe("unmodified");
-    expect(tab.itemTitle).toHaveClass("status-modified");
+    assert.equal(tab.element.dataset.fileState, "unmodified");
+    assert.ok(tab.itemTitle.classList.contains("status-modified"));
   });
 
   it("removes Git coloring when discovery confirms the dirty file has no repository", async () => {
     editor.insertText("changed");
     await tab.setupVcsStatus();
-    expect(tab.itemTitle).not.toHaveClass("status-modified");
-    expect(tab.element.dataset.fileState).toBe("modified");
+    assert.ok(!tab.itemTitle.classList.contains("status-modified"));
+    assert.equal(tab.element.dataset.fileState, "modified");
   });
 
   it("colors both tabs sharing a buffer and clears both after undo", async () => {
@@ -86,11 +88,11 @@ describe("tab titles with unsaved buffers", () => {
     await otherTab.setupVcsStatus();
     otherTab.updateVcsStatus(repository);
     editor.insertText("changed");
-    expect(tab.itemTitle).toHaveClass("status-modified");
-    expect(otherTitle).toHaveClass("status-modified");
+    assert.ok(tab.itemTitle.classList.contains("status-modified"));
+    assert.ok(otherTitle.classList.contains("status-modified"));
     editor.undo();
     await flushMicrotasks();
-    expect(otherTitle).not.toHaveClass("status-modified");
+    assert.ok(!otherTitle.classList.contains("status-modified"));
     pane.destroy();
   });
 
@@ -109,14 +111,14 @@ describe("tab titles with unsaved buffers", () => {
     const other = main.tabBarViews.get(pane).tabForItem(pane.getActiveItem());
     try {
       editor.getBuffer().setPath(intermediate);
-      expect(other.element.path).toBe(renamed);
+      assert.equal(other.element.path, renamed);
       editor.getBuffer().emitter.emit("did-save", { path: original });
       for (const view of [tab, other]) {
-        expect(view.path).toBe(renamed);
-        expect(view.element.path).toBe(renamed);
-        expect(view.itemTitle.dataset.path).toBe(renamed);
-        expect(view.element.title).toBe(renamed);
-        expect(view.label.textContent).toBe("Renamed.txt");
+        assert.equal(view.path, renamed);
+        assert.equal(view.element.path, renamed);
+        assert.equal(view.itemTitle.dataset.path, renamed);
+        assert.equal(view.element.title, renamed);
+        assert.equal(view.label.textContent, "Renamed.txt");
       }
     } finally {
       listener.dispose();
@@ -127,10 +129,10 @@ describe("tab titles with unsaved buffers", () => {
   it("clears the unsaved title when saving outside Git", async () => {
     tab.unsetVcsStatus();
     editor.insertText("changed");
-    expect(tab.itemTitle).not.toHaveClass("status-modified");
+    assert.ok(!tab.itemTitle.classList.contains("status-modified"));
     await editor.save();
-    expect(tab.itemTitle).not.toHaveClass("status-modified");
-    expect(tab.element.dataset.fileState).toBe("unmodified");
+    assert.ok(!tab.itemTitle.classList.contains("status-modified"));
+    assert.equal(tab.element.dataset.fileState, "unmodified");
   });
 
   it("keeps a dirty file neutral until the first Git snapshot is ready", async () => {
@@ -138,39 +140,39 @@ describe("tab titles with unsaved buffers", () => {
     editor.insertText("changed");
     repository.getStatusSnapshot = () => ({ initialized: false });
     tab.updateVcsStatus(repository);
-    expect(tab.itemTitle).not.toHaveClass("status-modified");
+    assert.ok(!tab.itemTitle.classList.contains("status-modified"));
     repository.getStatusSnapshot = () => ({ initialized: true, includesIgnored: true });
     tab.updateVcsStatus(repository);
-    expect(tab.itemTitle).toHaveClass("status-modified");
+    assert.ok(tab.itemTitle.classList.contains("status-modified"));
   });
 
   for (const status of ["added", "modified"]) {
     it(`distinguishes staged ${status} content from subsequent unsaved edits`, async () => {
       summary = { [status]: true, staged: true, unstaged: false };
       tab.updateVcsStatus(repository);
-      expect(tab.itemTitle).toHaveClass(`status-${status}`);
-      expect(tab.itemTitle).toHaveClass("status-staged");
+      assert.ok(tab.itemTitle.classList.contains(`status-${status}`));
+      assert.ok(tab.itemTitle.classList.contains("status-staged"));
       editor.insertText("changed");
-      expect(tab.itemTitle).toHaveClass("status-modified");
-      expect(tab.itemTitle).not.toHaveClass("status-staged");
+      assert.ok(tab.itemTitle.classList.contains("status-modified"));
+      assert.ok(!tab.itemTitle.classList.contains("status-staged"));
       editor.undo();
       await flushMicrotasks();
-      expect(tab.itemTitle).toHaveClass(`status-${status}`);
-      expect(tab.itemTitle).toHaveClass("status-staged");
+      assert.ok(tab.itemTitle.classList.contains(`status-${status}`));
+      assert.ok(tab.itemTitle.classList.contains("status-staged"));
     });
   }
 
   it("repaints stage changes even when the modified classification stays the same", async () => {
     summary = { modified: true, staged: true, unstaged: false };
     tab.updateVcsStatus(repository);
-    expect(tab.itemTitle).toHaveClass("status-staged");
+    assert.ok(tab.itemTitle.classList.contains("status-staged"));
     summary = { modified: true, staged: true, unstaged: true };
     tab.updateVcsStatus(repository);
-    expect(tab.itemTitle).toHaveClass("status-modified");
-    expect(tab.itemTitle).not.toHaveClass("status-staged");
+    assert.ok(tab.itemTitle.classList.contains("status-modified"));
+    assert.ok(!tab.itemTitle.classList.contains("status-staged"));
     summary = { modified: true, staged: false, unstaged: true };
     tab.updateVcsStatus(repository);
-    expect(tab.itemTitle).not.toHaveClass("status-staged");
+    assert.ok(!tab.itemTitle.classList.contains("status-staged"));
   });
 
   for (const savedModified of [true, false]) {
@@ -183,12 +185,12 @@ describe("tab titles with unsaved buffers", () => {
       tab.repository = repository;
       editor.insertText("changed");
       await editor.save();
-      expect(editor.getFileState()).toBe("unmodified");
-      expect(tab.itemTitle).toHaveClass("status-modified");
+      assert.equal(editor.getFileState(), "unmodified");
+      assert.ok(tab.itemTitle.classList.contains("status-modified"));
       summary = savedModified ? { modified: true, unstaged: true } : null;
       finishRefresh();
       await flushMicrotasks();
-      expect(tab.itemTitle.classList.contains("status-modified")).toBe(savedModified);
+      assert.equal(tab.itemTitle.classList.contains("status-modified"), savedModified);
     });
   }
 });
