@@ -71,6 +71,82 @@ describe("tab title groups", () => {
     assert.equal(titleFor(destination), "c/other.txt");
   });
 
+  it("keeps dynamic disambiguators current without reading or rewriting every DOM label", async (t) => {
+    let prefix = "first";
+    const first = addItem("index.js", "first");
+    first.getLongTitle = () => `${prefix}/index.js`;
+    const tab = bar.tabForItem(first);
+    const read = t.mock.getter(tab.label, "textContent");
+    const write = t.mock.method(tab, "updateTitle");
+    const others = Array.from({ length: 32 }, (_, i) => addItem("index.js", "dir-" + i));
+    assert.equal(write.mock.callCount(), 1);
+    assert.equal(tab.element.getAttribute("aria-label"), "first/index.js");
+
+    // A third editor or a same-name move can lengthen the shared suffix.
+    prefix = "project/first";
+    const extra = addItem("index.js", "extra");
+    assert.equal(titleFor(first), "project/first/index.js");
+    prefix = "renamed/first";
+    others[0].rename("index.js");
+    assert.equal(tab.element.getAttribute("aria-label"), "renamed/first/index.js");
+    prefix = "first";
+    await pane.destroyItem(extra);
+    assert.equal(titleFor(first), "first/index.js");
+    assert.equal(read.mock.callCount(), 0);
+    assert.equal(write.mock.callCount(), 4);
+  });
+
+  it("routes preview events through the bar and shares one icon setting across added tabs", (t) => {
+    const observe = t.mock.method(lumine.config, "observe");
+    const pending = t.mock.method(pane, "onItemDidBecomePendingState");
+    const permanent = t.mock.method(pane, "onItemDidTerminatePendingState");
+    const previous = lumine.config.get("tabs.showIcons");
+    t.after(() => lumine.config.set("tabs.showIcons", previous));
+    lumine.config.set("tabs.showIcons", false);
+    const added = Array.from({ length: 24 }, (_, i) => addItem("file-" + i, "dir"));
+    assert.equal(
+      observe.mock.calls.filter(({ arguments: [key] }) => key === "tabs.showIcons").length,
+      0,
+    );
+    assert.equal(pending.mock.callCount(), 0);
+    assert.equal(permanent.mock.callCount(), 0);
+    for (const item of added)
+      assert.equal(bar.tabForItem(item).itemTitle.classList.contains("hide-icon"), true);
+    lumine.config.set("tabs.showIcons", true);
+    for (const item of added)
+      assert.equal(bar.tabForItem(item).itemTitle.classList.contains("hide-icon"), false);
+    pane.activateItem(added[9]);
+    pane.togglePendingItem();
+    assert.deepEqual(
+      bar.tabs
+        .filter((tab) => tab.element.classList.contains("pending-tab"))
+        .map((tab) => tab.item),
+      [added[9]],
+    );
+    pane.clearPendingItem();
+    assert.equal(bar.element.querySelector(".pending-tab"), null);
+  });
+
+  it("leaves a hovered center bar and its scroll position alone when the dock changes mode", (t) => {
+    const previous = lumine.config.get("tabs.dockTabsMode");
+    t.after(() => lumine.config.set("tabs.dockTabsMode", previous));
+    const first = addItem("index.js", "first");
+    addItem("index.js", "second");
+    pane.activateItem(first);
+    const active = bar.tabForItem(first);
+    const scroll = t.mock.method(active.element, "scrollIntoView");
+    const presentation = t.mock.method(active, "setIconsOnly");
+    bar.layout.lockWidths();
+    const width = active.element.style.maxWidth;
+    assert.notEqual(width, "");
+    lumine.config.set("tabs.dockTabsMode", "icons");
+    lumine.config.set("tabs.dockTabsMode", "titles");
+    assert.equal(scroll.mock.callCount(), 0);
+    assert.equal(presentation.mock.callCount(), 0);
+    assert.equal(active.element.style.maxWidth, width);
+    assert.equal(active.element.getAttribute("aria-label"), "first/index.js");
+  });
+
   it("resolves each duplicate once when restoring a pane and never moves existing tabs", async (t) => {
     const same = Array.from({ length: 64 }, (_, i) => addItem("index.js", "dir-" + i));
     const unique = addItem("notes.txt", "other");
