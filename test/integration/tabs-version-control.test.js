@@ -2,7 +2,6 @@ const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const temp = require("@lumine-code/fs-temp");
 const { TestView, useTabBar } = require("./helpers/tab-bar");
 
 describe("TabBarView", () => {
@@ -123,7 +122,10 @@ describe("TabBarView", () => {
       });
 
       it("shows a non-Git title immediately while discovery is still pending", async () => {
-        const filePath = path.join(temp.mkdirSync("tabs-outside-git-"), "[c] main_exp.dat");
+        const filePath = path.join(
+          globalThis.createTempDirectory("tabs-outside-git-"),
+          "[c] main_exp.dat",
+        );
         fs.writeFileSync(filePath, "sample text");
         lumine.repositories.getForPath.mock.mockImplementation(() => null);
         let resolveRepository;

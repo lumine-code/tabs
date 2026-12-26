@@ -1,7 +1,6 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
-const temp = require("@lumine-code/fs-temp");
 const { buildDragEvent, buildDragEvents } = require("../../spec/event-helpers.js");
 
 describe("Tabs workspace drag-and-drop integration", () => {
@@ -51,7 +50,7 @@ describe("Tabs workspace drag-and-drop integration", () => {
   };
 
   beforeEach(async () => {
-    directory = temp.mkdirSync("tabs-dnd-integration-");
+    directory = globalThis.createTempDirectory("tabs-dnd-integration-");
     firstPath = path.join(directory, "first.txt");
     secondPath = path.join(directory, "second.txt");
     firstItem = await lumine.workspace.open(firstPath);

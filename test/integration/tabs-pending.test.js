@@ -1,7 +1,6 @@
 const { describe, it, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const temp = require("@lumine-code/fs-temp");
 const { triggerMouseEvent } = require("../../spec/event-helpers");
 const { useTabBar } = require("./helpers/tab-bar");
 
@@ -174,7 +173,7 @@ describe("TabBarView", () => {
     describe("when saving a file", () =>
       it("makes the tab permanent", async () => {
         const editor1 = await lumine.workspace.open(
-          path.join(temp.mkdirSync("tabs-"), "sample.txt"),
+          path.join(globalThis.createTempDirectory("tabs-"), "sample.txt"),
           { pending: true },
         );
         fixture.pane.activateItem(editor1);
