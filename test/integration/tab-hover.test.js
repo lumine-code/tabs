@@ -134,36 +134,15 @@ describe("tab hover recovery", () => {
     otherPane.destroy();
     assert.equal(otherTab.element.classList.contains("is-hovered"), false);
     assert.ok(
-      !((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        removeDocumentListener.mock.calls,
-        ["mousemove", tracker.onMouseMove, true],
+      !removeDocumentListener.mock.calls.some((call) =>
+        isDeepStrictEqual(call.arguments, ["mousemove", tracker.onMouseMove, true]),
       ),
     );
     await lumine.packages.unloadPackage("tabs");
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        removeDocumentListener.mock.calls,
-        ["mousemove", tracker.onMouseMove, true],
-      ),
-    );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        removeDocumentListener.mock.calls,
-        ["mouseout", tracker.onMouseOut, true],
-      ),
-    );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        removeDocumentListener.mock.calls,
-        ["dragstart", tracker.clear, true],
-      ),
-    );
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        removeWindowListener.mock.calls,
-        ["blur", tracker.clear],
-      ),
-    );
+    globalThis.assertCalledWith(removeDocumentListener, "mousemove", tracker.onMouseMove, true);
+    globalThis.assertCalledWith(removeDocumentListener, "mouseout", tracker.onMouseOut, true);
+    globalThis.assertCalledWith(removeDocumentListener, "dragstart", tracker.clear, true);
+    globalThis.assertCalledWith(removeWindowListener, "blur", tracker.clear);
   });
 
   it("moves tracking to the pane's document when its window changes", async () => {

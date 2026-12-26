@@ -64,7 +64,7 @@ describe("GitStatusUpdateScheduler", () => {
       updates.every((update) => update.mock.callCount() === 1),
       true,
     );
-    assert.ok(scheduledTasks.length === 0);
+    assert.equal(scheduledTasks.length, 0);
   });
 
   it("coalesces repeated snapshots while an update is pending", (t) => {

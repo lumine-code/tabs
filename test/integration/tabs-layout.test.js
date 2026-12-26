@@ -1,0 +1,146 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { triggerMouseEvent, buildDragEvents, buildDragEvent } = require("../../spec/event-helpers");
+const { useTabBar } = require("./helpers/tab-bar");
+
+describe("TabBarView", () => {
+  const fixture = useTabBar();
+
+  function isCloseTo(actual, expected, precision = 2) {
+    if (actual === null || expected === null) throw new TypeError("Expected numbers");
+    if (Math.abs(expected) === Infinity) return actual === expected;
+    const scale = 10 ** (precision + 1);
+    return Math.round(Math.abs(expected - actual) * scale) <= (10 ** -precision / 2) * scale;
+  }
+
+  describe("when tabs reach the end of the bar", () => {
+    it("exposes whether the full bar is occupied", (t) => {
+      const { tabBar } = fixture;
+      const lastTab = tabBar.getTabs().at(-1).element;
+      const barRect = { width: 300, right: 300 };
+      const lastRect = { right: 240 };
+      t.mock.method(tabBar.element, "getBoundingClientRect", () => barRect);
+      t.mock.method(lastTab, "getBoundingClientRect", () => lastRect);
+      assert.equal(tabBar.layout.updateOccupancy(), false);
+      assert.equal(tabBar.element.classList.contains("is-fully-occupied"), false);
+      lastRect.right = 300;
+      assert.equal(tabBar.layout.updateOccupancy(), true);
+      assert.equal(tabBar.element.classList.contains("is-fully-occupied"), true);
+    });
+  });
+
+  describe("when an item's file state changes", () => {
+    it("exposes exactly one mutually exclusive state on the item's tab", () => {
+      const tab = fixture.tabBar.tabAtIndex(0);
+      assert.equal(tab.item, fixture.item1);
+      assert.equal(tab.element.dataset.fileState, "unmodified");
+
+      for (const fileState of ["modified", "conflicted", "removed", "unmodified"]) {
+        fixture.item1.emitFileStateChanged(fileState);
+        assert.equal(tab.element.dataset.fileState, fileState);
+      }
+    });
+  });
+
+  describe("when the mouse is moved over the tab bar", () =>
+    it("fixes the width on every tab", () => {
+      globalThis.attachToDOM(fixture.tabBar.element);
+
+      triggerMouseEvent("mouseenter", fixture.tabBar.element);
+
+      const initialWidth1 = fixture.tabBar
+        .tabAtIndex(0)
+        .element.getBoundingClientRect()
+        .width.toFixed(0);
+      const initialWidth2 = fixture.tabBar
+        .tabAtIndex(2)
+        .element.getBoundingClientRect()
+        .width.toFixed(0);
+
+      // Minor OS differences cause fractional-pixel differences so ignore fractional part
+      assert.equal(
+        parseFloat(fixture.tabBar.tabAtIndex(0).element.style.maxWidth.replace("px", "")).toFixed(
+          0,
+        ),
+        initialWidth1,
+      );
+      assert.equal(
+        parseFloat(fixture.tabBar.tabAtIndex(2).element.style.maxWidth.replace("px", "")).toFixed(
+          0,
+        ),
+        initialWidth2,
+      );
+    }));
+
+  describe("when the mouse is moved away from the tab bar", () =>
+    it("resets the width on every tab", () => {
+      globalThis.attachToDOM(fixture.tabBar.element);
+
+      triggerMouseEvent("mouseenter", fixture.tabBar.element);
+      triggerMouseEvent("mouseleave", fixture.tabBar.element);
+
+      assert.equal(fixture.tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(fixture.tabBar.tabAtIndex(1).element.style.maxWidth, "");
+    }));
+
+  it("keeps widths stable while closing hovered tabs and fills the bar immediately on mouseleave", async () => {
+    const sheet = lumine.styles.addStyleSheet(
+      fs.readFileSync(path.join(__dirname, "../../styles/main.css"), "utf8"),
+      { priority: 1000 },
+    );
+    try {
+      fixture.tabBar.element.style.width = "300px";
+      globalThis.attachToDOM(fixture.tabBar.element);
+      const tabs = fixture.tabBar.getTabs();
+      const widths = tabs.map((tab) => tab.element.getBoundingClientRect().width);
+      triggerMouseEvent("mouseenter", fixture.tabBar.element);
+      for (const tab of tabs) {
+        for (const animation of tab.element.getAnimations()) animation.finish();
+      }
+
+      await fixture.tabBar.closeTab(tabs[0]);
+
+      const remaining = fixture.tabBar.getTabs();
+      for (const [index, tab] of remaining.entries()) {
+        assert.ok(isCloseTo(tab.element.getBoundingClientRect().width, widths[index + 1], 1));
+      }
+
+      triggerMouseEvent("mouseleave", fixture.tabBar.element);
+
+      const occupiedWidth = remaining.reduce(
+        (sum, tab) => sum + tab.element.getBoundingClientRect().width,
+        0,
+      );
+      assert.ok(isCloseTo(occupiedWidth, fixture.tabBar.element.getBoundingClientRect().width, 1));
+    } finally {
+      sheet.dispose();
+    }
+  });
+
+  describe("when a drag leave event moves the mouse from the tab bar", () =>
+    it("resets the width on every tab", () => {
+      globalThis.attachToDOM(fixture.tabBar.element);
+
+      triggerMouseEvent("mouseenter", fixture.tabBar.element);
+      triggerMouseEvent("dragleave", fixture.tabBar.element);
+
+      assert.equal(fixture.tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(fixture.tabBar.tabAtIndex(1).element.style.maxWidth, "");
+    }));
+
+  describe("when a tab drag ends without leaving the bar", () =>
+    it("resets the width on every tab", () => {
+      globalThis.attachToDOM(fixture.tabBar.element);
+      const dragged = fixture.tabBar.tabAtIndex(0).element;
+      const [dragStartEvent] = buildDragEvents(dragged, fixture.tabBar.element);
+
+      triggerMouseEvent("mouseenter", fixture.tabBar.element);
+      dragged.dispatchEvent(dragStartEvent);
+      dragged.dispatchEvent(buildDragEvent("dragend", dragged, dragStartEvent.dataTransfer));
+
+      assert.equal(fixture.tabBar.tabAtIndex(0).element.style.maxWidth, "");
+      assert.equal(fixture.tabBar.tabAtIndex(1).element.style.maxWidth, "");
+    }));
+});

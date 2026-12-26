@@ -82,10 +82,7 @@ describe("tab command targets", () => {
     const response = {};
     t.mock.method(scope, "openInNewWindow", async () => response);
     lumine.commands.dispatch(pane.getElement(), "tabs:open-in-new-window");
-    assert.deepEqual(
-      scope.openInNewWindow.mock.calls.map((call) => call.arguments),
-      [[pane, active]],
-    );
+    assert.deepEqual(globalThis.callArgs(scope.openInNewWindow), [[pane, active]]);
     assert.deepEqual(pane.getItems(), [first, active]);
   });
 

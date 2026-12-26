@@ -50,7 +50,7 @@ describe("tab titles with unsaved buffers", () => {
   });
 
   for (const status of ["added", "conflicted", "ignored"]) {
-    it(`preserves the ${status} Git color while the buffer is dirty`, async () => {
+    it(`preserves the ${status} Git color while the buffer is dirty`, () => {
       summary = { [status]: true };
       ignored = status === "ignored";
       tab.updateVcsStatus(repository);
@@ -96,7 +96,7 @@ describe("tab titles with unsaved buffers", () => {
     pane.destroy();
   });
 
-  it("keeps the exact current path in both splits after a rename and a late save event", async () => {
+  it("keeps the exact current path in both splits after a rename and a late save event", () => {
     const original = editor.getPath();
     const intermediate = path.join(directory, "intermediate.txt");
     const renamed = path.join(directory, "Renamed.txt");
@@ -135,7 +135,7 @@ describe("tab titles with unsaved buffers", () => {
     assert.equal(tab.element.dataset.fileState, "unmodified");
   });
 
-  it("keeps a dirty file neutral until the first Git snapshot is ready", async () => {
+  it("keeps a dirty file neutral until the first Git snapshot is ready", () => {
     tab.unsetVcsStatus();
     editor.insertText("changed");
     repository.getStatusSnapshot = () => ({ initialized: false });
@@ -162,7 +162,7 @@ describe("tab titles with unsaved buffers", () => {
     });
   }
 
-  it("repaints stage changes even when the modified classification stays the same", async () => {
+  it("repaints stage changes even when the modified classification stays the same", () => {
     summary = { modified: true, staged: true, unstaged: false };
     tab.updateVcsStatus(repository);
     assert.ok(tab.itemTitle.classList.contains("status-staged"));

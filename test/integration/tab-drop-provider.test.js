@@ -48,10 +48,7 @@ describe("TabDropProvider", () => {
     );
 
     assert.equal(provider.prepareDrop({ descriptor, pane }), prepared);
-    assert.deepEqual(
-      transferScope.prepareDrop.mock.calls.map((call) => call.arguments),
-      [[descriptor, pane]],
-    );
+    assert.deepEqual(globalThis.callArgs(transferScope.prepareDrop), [[descriptor, pane]]);
 
     transferScope.prepareDrop.mock.mockImplementation(() => null);
     assert.equal(provider.prepareDrop({ descriptor, pane }), null);
@@ -64,10 +61,7 @@ describe("TabDropProvider", () => {
     transferScope.performDrop.mock.mockImplementation(async () => result);
 
     assert.equal(await provider.perform(context, prepared), result);
-    assert.deepEqual(
-      transferScope.performDrop.mock.calls.map((call) => call.arguments),
-      [[context, prepared]],
-    );
+    assert.deepEqual(globalThis.callArgs(transferScope.performDrop), [[context, prepared]]);
 
     transferScope.performDrop.mock.mockImplementation(
       ((value) => () => {

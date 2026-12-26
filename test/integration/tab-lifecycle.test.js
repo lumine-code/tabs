@@ -40,10 +40,7 @@ describe("tabs package ownership", () => {
       assert.equal(first.requestAnimationFrame.mock.callCount(), 1);
       element.ownerDocument = { defaultView: second };
       layout.bindWindow();
-      assert.deepEqual(
-        first.cancelAnimationFrame.mock.calls.map((call) => call.arguments),
-        [[0]],
-      );
+      assert.deepEqual(globalThis.callArgs(first.cancelAnimationFrame), [[0]]);
 
       first.requestAnimationFrame.mock.calls.at(0).arguments[0](10);
       assert.equal(measure.mock.callCount(), 0);
@@ -57,10 +54,7 @@ describe("tabs package ownership", () => {
       layout.scheduleOccupancyUpdate();
       layout.dispose();
       second.requestAnimationFrame.mock.calls.at(-1).arguments[0](30);
-      assert.deepEqual(
-        second.cancelAnimationFrame.mock.calls.map((call) => call.arguments),
-        [[0]],
-      );
+      assert.deepEqual(globalThis.callArgs(second.cancelAnimationFrame), [[0]]);
       assert.equal(measure.mock.callCount(), 1);
     } finally {
       layout.dispose();
@@ -99,7 +93,7 @@ describe("tabs package ownership", () => {
     assert.equal(tab.updateTitle.mock.callCount(), 0);
     assert.equal(tab.updateIconVisibility.mock.callCount(), 0);
     assert.equal(tab.setupVcsStatus.mock.callCount(), 0);
-    assert.ok(main.tabBarViews.size === 0);
+    assert.equal(main.tabBarViews.size, 0);
   });
 
   it("releases the destroyed tab generation before activating a replacement", async (t) => {
