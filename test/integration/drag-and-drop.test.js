@@ -82,8 +82,16 @@ describe("Tabs workspace drag-and-drop integration", () => {
     assert.equal(pane.getActiveItem(), firstItem);
   });
 
-  it("writes the text editor selections and scroll position into the transfer", (t) => {
-    firstItem.setText("first line\nsecond line\nthird line");
+  it("writes the inactive editor's selections and scroll position into the transfer", async (t) => {
+    const workspace = lumine.workspace.getElement();
+    const style = workspace.style.cssText;
+    t.after(() => {
+      workspace.style.cssText = style;
+    });
+    workspace.style.cssText = "position:fixed;inset:0;width:720px;height:420px";
+    firstItem.setSoftWrapped(false);
+    firstItem.setText(("a long line ".repeat(24) + "\n").repeat(120));
+    pane.activateItem(firstItem);
     firstItem.setSelectedBufferRange(
       [
         [0, 1],
@@ -95,14 +103,16 @@ describe("Tabs workspace drag-and-drop integration", () => {
       [2, 3],
       [2, 3],
     ]);
-    t.mock.method(firstItem, "getScrollTopRow", () => 12);
-    t.mock.method(firstItem, "getScrollLeftColumn", () => 7);
-    const returnValue = {
-      type: "row",
-      bufferPosition: [2, 3],
-      offset: -4.5,
-    };
-    t.mock.method(firstItem.getElement().component, "captureScrollAnchor", () => returnValue);
+    const component = firstItem.getElement().getComponent();
+    await conditionPromise(
+      () => component.getMaxScrollTop() > 0 && component.getMaxScrollLeft() > 0,
+    );
+    firstItem.setScrollTopRow(12);
+    firstItem.setScrollLeftColumn(7);
+    const anchor = component.captureScrollAnchor();
+    assert.equal(anchor.type, "row");
+    assert.ok(anchor.bufferPosition.row >= 12);
+    pane.activateItem(secondItem);
 
     const source = tabForItem(firstItem);
     const [dragStart] = buildDragEvents(source, source);
@@ -130,8 +140,8 @@ describe("Tabs workspace drag-and-drop integration", () => {
       scrollLeftColumn: 7,
       scrollAnchor: {
         type: "row",
-        bufferPosition: [2, 3],
-        offset: -4.5,
+        bufferPosition: anchor.bufferPosition.serialize(),
+        offset: anchor.offset,
       },
     });
   });
