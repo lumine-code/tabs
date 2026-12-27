@@ -16,6 +16,53 @@ describe("TabBarView", () => {
   }
 
   describe("when tabs reach the end of the bar", () => {
+    const frame = () => new Promise(requestAnimationFrame);
+
+    async function sizeBar(width, direction = "ltr") {
+      const { tabBar } = fixture;
+      const bar = tabBar.element;
+      bar.style.cssText = "display:flex;overflow-x:auto;padding:0;border:0;margin:0;";
+      bar.style.width = width + "px";
+      bar.style.direction = direction;
+      for (const tab of tabBar.getTabs()) {
+        tab.element.style.cssText = "box-sizing:border-box;flex:0 0 90px;margin:0;";
+      }
+      globalThis.attachToDOM(bar);
+      await frame();
+      await frame();
+      return bar;
+    }
+
+    for (const direction of ["ltr", "rtl"]) {
+      it("keeps the selected tab visible when a dock narrows a " + direction + " bar", async () => {
+        const bar = await sizeBar(300, direction);
+        const active = fixture.tabBar.activeTab.element;
+        const visible = () => {
+          const tab = active.getBoundingClientRect();
+          const bounds = bar.getBoundingClientRect();
+          return tab.width > 0 && tab.left >= bounds.left - 1 && tab.right <= bounds.right + 1;
+        };
+        assert.ok(visible());
+        bar.style.width = "160px";
+        await frame();
+        await frame();
+        assert.ok(visible());
+      });
+    }
+
+    it("respects a manual scroll away from the selected tab on a resize", async () => {
+      const bar = await sizeBar(150);
+      bar.scrollLeft = 0;
+      assert.ok(
+        fixture.tabBar.activeTab.element.getBoundingClientRect().left >=
+          bar.getBoundingClientRect().right,
+      );
+      bar.style.width = "100px";
+      await frame();
+      await frame();
+      assert.equal(bar.scrollLeft, 0);
+    });
+
     it("exposes whether the full bar is occupied", (t) => {
       const { tabBar } = fixture;
       const lastTab = tabBar.getTabs().at(-1).element;
