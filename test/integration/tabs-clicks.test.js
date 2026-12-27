@@ -179,6 +179,24 @@ describe("TabBarView", () => {
         fixture.tabBar.element.scrollWidth - fixture.tabBar.element.clientWidth,
       );
     });
+
+    it("reveals the tab without moving the surrounding viewport", () => {
+      const strip = fixture.tabBar.element;
+      const viewport = document.createElement("div");
+      viewport.style.cssText =
+        "position:fixed;left:0;top:0;width:720px;height:340px;overflow:auto;overflow-anchor:none";
+      const spacer = document.createElement("div");
+      spacer.style.height = "370px";
+      viewport.append(spacer, strip.parentElement, spacer.cloneNode());
+      globalThis.attachToDOM(viewport);
+      fixture.pane.activateItem(fixture.item1);
+      viewport.scrollTop = 128;
+      const top = viewport.scrollTop;
+      assert.ok(top > 0);
+      fixture.pane.activateItem(item3);
+      assert.ok(strip.scrollLeft > 0);
+      assert.equal(viewport.scrollTop, top);
+    });
   });
 
   describe("when the tab bar is double clicked", () =>
