@@ -7,6 +7,12 @@ describe("TabBarView", () => {
   const fixture = useTabBar();
 
   describe("when the mouse wheel is used on the tab bar", () => {
+    function wheel(options, target = fixture.tabBar.element) {
+      const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...options });
+      target.dispatchEvent(event);
+      return event;
+    }
+
     describe("when tabScrolling is true in package settings", () => {
       beforeEach(() => {
         lumine.config.set("tabs.tabScrolling", true);
@@ -32,11 +38,77 @@ describe("TabBarView", () => {
       });
 
       describe("when the mouse wheel scrolls down", () =>
-        it("changes the active tab to the previous tab", () => {
+        it("changes the active tab to the next tab", () => {
           assert.equal(fixture.pane.getActiveItem(), fixture.item2);
           fixture.tabBar.element.dispatchEvent(buildWheelEvent(-120));
           assert.equal(fixture.pane.getActiveItem(), fixture.item1);
         }));
+
+      it("ignores wheel events already claimed by a tab control", () => {
+        const target = fixture.tabBar.getTabs()[0].element;
+        target.addEventListener("wheel", (event) => event.preventDefault(), { once: true });
+        assert.ok(wheel({ deltaY: 100 }, target).defaultPrevented);
+        wheel({ deltaY: 20 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 2);
+      });
+
+      for (const [kind, options] of [
+        ["Ctrl", { ctrlKey: true, deltaY: 120 }],
+        ["Meta", { metaKey: true, deltaY: -120 }],
+        ["horizontal", { deltaX: 120 }],
+        ["mostly horizontal", { deltaX: -180, deltaY: 120 }],
+      ]) {
+        it(`leaves ${kind} wheel input alone`, () => {
+          assert.equal(wheel(options).defaultPrevented, false);
+          assert.equal(fixture.pane.getActiveItemIndex(), 2);
+        });
+      }
+
+      it("keeps the threshold for vertical line and pixel input", () => {
+        wheel({ deltaMode: WheelEvent.DOM_DELTA_LINE, deltaY: -2 });
+        wheel({ deltaX: 1, deltaY: -39 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 2);
+        wheel({ deltaY: -1 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 1);
+      });
+
+      it("uses the current bar height for vertical page input", () => {
+        const bar = fixture.tabBar.element;
+        bar.style.height = "32px";
+        globalThis.attachToDOM(bar);
+        assert.ok(bar.clientHeight > 0);
+        lumine.config.set("tabs.tabScrollingThreshold", bar.clientHeight);
+        wheel({ deltaMode: WheelEvent.DOM_DELTA_PAGE, deltaY: 1 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 0);
+      });
+
+      it("accepts a full reverse step after partial trackpad motion", () => {
+        wheel({ deltaY: 9 });
+        wheel({ deltaY: -120 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 1);
+        wheel({ deltaY: -8 });
+        wheel({ deltaY: 120 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 2);
+      });
+
+      it("does not trigger a tab change from stale input after lowering the threshold", () => {
+        wheel({ deltaY: 80 });
+        lumine.config.set("tabs.tabScrollingThreshold", 40);
+        wheel({ deltaX: 100 });
+        wheel({ deltaY: 1 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 2);
+        wheel({ deltaY: 39 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 0);
+      });
+
+      it("forgets partial movement while tab scrolling is disabled", () => {
+        wheel({ deltaY: 80 });
+        lumine.config.set("tabs.tabScrolling", false);
+        wheel({ deltaY: 120 });
+        lumine.config.set("tabs.tabScrolling", true);
+        wheel({ deltaY: 40 });
+        assert.equal(fixture.pane.getActiveItemIndex(), 2);
+      });
 
       for (const [direction, delta] of [
         ["up", 120],
