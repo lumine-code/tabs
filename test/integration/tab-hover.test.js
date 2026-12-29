@@ -82,6 +82,26 @@ describe("tab hover recovery", () => {
     assert.equal(second.element.classList.contains("is-hovered"), true);
   });
 
+  it("uses native hover over text without hit testing again during selection", (t) => {
+    moveTo(first);
+    const token = document.createElement("span");
+    token.textContent = "sample";
+    first.item.getElement().appendChild(token);
+    t.after(() => token.remove());
+    t.mock.method(token, "matches", (selector) => selector === ":hover");
+    const hit = t.mock.method(document, "elementFromPoint", () => second.itemTitle);
+    for (const buttons of [0, 1]) bar.hoverTracker.onMouseMove({ target: token, buttons });
+    assert.equal(hit.mock.callCount(), 0);
+    assert.equal(first.element.classList.contains("is-hovered"), false);
+    assert.equal(second.element.classList.contains("is-hovered"), false);
+
+    // Pointer capture can leave even a leaf target matching :hover.
+    t.mock.method(token, "hasPointerCapture", () => true);
+    bar.hoverTracker.onMouseMove({ target: token, buttons: 1 });
+    assert.equal(hit.mock.callCount(), 1);
+    assert.equal(second.element.classList.contains("is-hovered"), true);
+  });
+
   it("clears the fallback when native hover recovers or the pointer leaves every tab", () => {
     moveTo(first);
     first.element.matches.mock.mockImplementation(() => true);

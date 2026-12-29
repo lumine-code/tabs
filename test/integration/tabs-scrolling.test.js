@@ -110,6 +110,26 @@ describe("TabBarView", () => {
         assert.equal(fixture.pane.getActiveItemIndex(), 2);
       });
 
+      for (const [action, interrupt] of [
+        [
+          "leaving the strip",
+          () => fixture.tabBar.element.dispatchEvent(new MouseEvent("mouseleave")),
+        ],
+        ["panning the strip", () => wheel({ deltaX: 120 })],
+        ["zooming", () => wheel({ deltaY: 120, ctrlKey: true })],
+        ["choosing another tab", () => fixture.pane.activateItem(fixture.item1)],
+      ]) {
+        it(`starts a fresh wheel threshold after ${action}`, () => {
+          wheel({ deltaY: 100 });
+          interrupt();
+          const current = fixture.pane.getActiveItemIndex();
+          wheel({ deltaY: 20 });
+          assert.equal(fixture.pane.getActiveItemIndex(), current);
+          wheel({ deltaY: 100 });
+          assert.equal(fixture.pane.getActiveItemIndex(), (current + 1) % 3);
+        });
+      }
+
       for (const [direction, delta] of [
         ["up", 120],
         ["down", -120],

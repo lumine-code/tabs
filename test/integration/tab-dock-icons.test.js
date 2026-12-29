@@ -150,6 +150,15 @@ describe("dock tab icon presentation", () => {
     assert.equal(centerTab.element.getAttribute("aria-label"), "Movable view");
   });
 
+  it("uses fixed compact widths without measuring and locking every dock tab on hover", (t) => {
+    lumine.config.set("tabs.dockTabsMode", "icons");
+    const { tab, bar } = addItem("left", "Tool");
+    const read = t.mock.method(tab.element, "getBoundingClientRect");
+    bar.element.dispatchEvent(new MouseEvent("mouseenter"));
+    assert.equal(read.mock.callCount(), 0);
+    assert.equal(tab.element.style.maxWidth, "");
+  });
+
   for (const [location, kind, descriptor, glyphSelector] of [
     ["left", "font icon host", null, null],
     [

@@ -34,6 +34,81 @@ describe("TabBarView", () => {
     }
 
     for (const direction of ["ltr", "rtl"]) {
+      it("uses the leading edge for a " + direction + " insertion target", async () => {
+        await sizeBar(300, direction);
+        const { interaction, tabs } = fixture.tabBar;
+        const target = tabs[1].itemTitle;
+        const { left, right } = tabs[1].element.getBoundingClientRect();
+        const leading = direction === "rtl" ? right - 1 : left + 1;
+        const trailing = direction === "rtl" ? left + 1 : right - 1;
+        assert.equal(interaction.getDropIndex({ target, clientX: leading }), 1);
+        assert.equal(interaction.getDropIndex({ target, clientX: trailing }), 2);
+      });
+
+      it(
+        "reveals the active tab when a command moves it across a " + direction + " strip",
+        async () => {
+          const bar = await sizeBar(145, direction);
+          fixture.pane.moveItem(fixture.item2, 0);
+          const tab = fixture.tabBar.activeTab.element.getBoundingClientRect();
+          const bounds = bar.getBoundingClientRect();
+          assert.ok(tab.left >= bounds.left - 1 && tab.right <= bounds.right + 1);
+        },
+      );
+
+      it(
+        "reveals the restored active tab when a " + direction + " strip first mounts",
+        async () => {
+          const bar = await sizeBar(145, direction);
+          const tab = fixture.tabBar.activeTab.element.getBoundingClientRect();
+          const bounds = bar.getBoundingClientRect();
+          assert.ok(tab.left >= bounds.left - 1 && tab.right <= bounds.right + 1);
+        },
+      );
+
+      it("reveals the latest tab chosen while a " + direction + " strip was hidden", async () => {
+        const bar = await sizeBar(145, direction);
+        fixture.pane.activateItem(fixture.item1);
+        bar.style.display = "none";
+        await frame();
+        await frame();
+        fixture.pane.activateItem(fixture.editor1);
+        fixture.pane.activateItem(fixture.item2);
+        bar.style.display = "flex";
+        await frame();
+        await frame();
+        const tab = fixture.tabBar.activeTab.element.getBoundingClientRect();
+        const bounds = bar.getBoundingClientRect();
+        assert.ok(tab.left >= bounds.left - 1 && tab.right <= bounds.right + 1);
+      });
+
+      it(
+        "corrects clipping when a hidden " + direction + " strip comes back narrower",
+        async () => {
+          const bar = await sizeBar(300, direction);
+          bar.style.display = "none";
+          await frame();
+          await frame();
+          bar.style.width = "145px";
+          bar.style.display = "flex";
+          await frame();
+          await frame();
+          const tab = fixture.tabBar.activeTab.element.getBoundingClientRect();
+          const bounds = bar.getBoundingClientRect();
+          assert.ok(tab.left >= bounds.left - 1 && tab.right <= bounds.right + 1);
+        },
+      );
+
+      it("reports a fully occupied " + direction + " strip at either end of overflow", async () => {
+        const bar = await sizeBar(145, direction);
+        for (const item of [fixture.item1, fixture.item2]) {
+          fixture.pane.activateItem(item);
+          assert.equal(fixture.tabBar.layout.updateOccupancy(), true);
+        }
+        bar.style.width = "350px";
+        assert.equal(fixture.tabBar.layout.updateOccupancy(), false);
+      });
+
       it("keeps the selected tab visible when a dock narrows a " + direction + " bar", async () => {
         const bar = await sizeBar(300, direction);
         const active = fixture.tabBar.activeTab.element;
@@ -63,6 +138,18 @@ describe("TabBarView", () => {
       assert.equal(bar.scrollLeft, 0);
     });
 
+    it("preserves a manual position across hiding an unchanged strip", async () => {
+      const bar = await sizeBar(145);
+      bar.scrollLeft = 0;
+      bar.style.display = "none";
+      await frame();
+      await frame();
+      bar.style.display = "flex";
+      await frame();
+      await frame();
+      assert.equal(bar.scrollLeft, 0);
+    });
+
     it("exposes whether the full bar is occupied", (t) => {
       const { tabBar } = fixture;
       const lastTab = tabBar.getTabs().at(-1).element;
@@ -76,6 +163,24 @@ describe("TabBarView", () => {
       assert.equal(tabBar.layout.updateOccupancy(), true);
       assert.equal(tabBar.element.classList.contains("is-fully-occupied"), true);
     });
+  });
+
+  it("only updates the drag marker on the previous and current target", (t) => {
+    const { interaction, tabs } = fixture.tabBar;
+    const untouched = t.mock.method(tabs[0].element.classList, "remove");
+    const drag = (target, clientX) =>
+      interaction.updateDropTarget({
+        offer: { kind: "pane-item" },
+        event: { target, clientX },
+      });
+    drag(tabs[1].itemTitle, -1);
+    assert.ok(tabs[1].element.classList.contains("is-drop-target"));
+    drag(tabs[2].itemTitle, 1000);
+    assert.ok(!tabs[1].element.classList.contains("is-drop-target"));
+    assert.ok(tabs[2].element.classList.contains("drop-target-is-after"));
+    interaction.clearInsertionTarget();
+    assert.ok(!tabs[2].element.classList.contains("drop-target-is-after"));
+    assert.equal(untouched.mock.callCount(), 0);
   });
 
   describe("when an item's file state changes", () => {
