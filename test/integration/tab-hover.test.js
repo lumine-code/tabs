@@ -102,6 +102,37 @@ describe("tab hover recovery", () => {
     assert.equal(second.element.classList.contains("is-hovered"), true);
   });
 
+  it("avoids a second hit test on nested tokens but keeps capture and ancestor recovery", (t) => {
+    moveTo(first);
+    const line = document.createElement("div");
+    const token = document.createElement("span");
+    token.appendChild(document.createElement("span"));
+    line.appendChild(token);
+    first.item.getElement().appendChild(line);
+    t.after(() => line.remove());
+    const host = pane.getElement();
+    assert.ok(host.contains(bar.element));
+    for (const target of [line, token, host, bar.element]) {
+      const matches = target.matches.bind(target);
+      t.mock.method(target, "matches", (selector) => selector === ":hover" || matches(selector));
+    }
+    const hit = t.mock.method(document, "elementFromPoint", () => second.itemTitle);
+    for (const target of [line, token]) {
+      for (const buttons of [0, 1]) bar.hoverTracker.onMouseMove({ target, buttons });
+    }
+    assert.equal(hit.mock.callCount(), 0);
+    assert.equal(first.element.classList.contains("is-hovered"), false);
+    assert.equal(second.element.classList.contains("is-hovered"), false);
+
+    t.mock.method(token, "hasPointerCapture", (id) => id === 1);
+    for (const target of [token, host, bar.element]) {
+      bar.hoverTracker.onMouseMove({ target, buttons: 1 });
+      assert.equal(second.element.classList.contains("is-hovered"), true);
+      bar.hoverTracker.clear();
+    }
+    assert.equal(hit.mock.callCount(), 3);
+  });
+
   it("clears the fallback when native hover recovers or the pointer leaves every tab", () => {
     moveTo(first);
     first.element.matches.mock.mockImplementation(() => true);
