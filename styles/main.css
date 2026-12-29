@@ -125,8 +125,16 @@
   }
 
   /* Drag and Drop */
-  .placeholder {
+  &[data-show-drop-marker] {
     position: relative;
+    anchor-scope: --tabs-drop-target;
+  }
+
+  > .tab:is(.is-drop-target, .drop-target-is-after) {
+    anchor-name: --tabs-drop-target;
+  }
+
+  .placeholder {
     top: 0;
     padding: 0;
     height: var(--ui-tab-height);
@@ -134,6 +142,19 @@
     list-style: none;
     background: var(--accent-indicator-color);
     pointer-events: none;
+
+    /* Each strip owns its anchor. Scrolling, resizing and changing tab
+       widths move the marker even while the pointer is stationary. */
+    &[data-drop-edge] {
+      position: absolute;
+      position-anchor: --tabs-drop-target;
+      inset-inline-start: anchor(start, 0px);
+      width: 0;
+    }
+
+    &[data-drop-edge="after"] {
+      inset-inline-start: anchor(end, 0px);
+    }
 
     /* bar */
     &:before {
@@ -152,13 +173,22 @@
       position: absolute;
       top: var(--ui-tab-height);
       margin-top: -1px;
-      margin-left: -2px;
+      margin-inline-start: -2px;
       z-index: 9999;
       width: 4px;
       height: 4px;
       background: inherit;
       border-radius: 4px;
       border: 1px solid transparent;
+    }
+
+    /* Do not extend the scroll range beyond the last tab. */
+    &[data-drop-edge="after"]::before {
+      margin-inline-start: -2px;
+    }
+
+    &[data-drop-edge="after"]::after {
+      margin-inline-start: -6px;
     }
   }
 
