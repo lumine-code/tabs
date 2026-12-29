@@ -37,6 +37,46 @@ describe("Tab persistence-marker CSS roles", () => {
     }
   });
 
+  it("swaps only the focused tab's marker and restores it when focus leaves", (t) => {
+    const sheet = lumine.styles.addStyleSheet(
+      fs.readFileSync(path.join(__dirname, "../../styles/main.css"), "utf8"),
+      { priority: 1000 },
+    );
+    t.after(() => sheet.dispose());
+    // VS Code normally keeps the active tab's close button visible.
+    const theme = lumine.styles.addStyleSheet(
+      ".tab-bar { .tab, .tab.active { &.active .close-icon { opacity: 1; } } }",
+      { priority: 1001 },
+    );
+    t.after(() => theme.dispose());
+    const bar = document.createElement("ul");
+    bar.className = "tab-bar";
+    bar.style.pointerEvents = "none";
+    bar.innerHTML = ["modified", "conflicted"]
+      .map(
+        (state) => `<li class="tab" data-file-state="${state}">
+          <span class="tab-status"></span><button class="close-icon"></button>
+        </li>`,
+      )
+      .join("");
+    globalThis.attachToDOM(bar);
+    t.after(() => bar.remove());
+    const buttons = bar.querySelectorAll("button");
+    const dots = bar.querySelectorAll(".tab-status");
+    bar.firstElementChild.classList.add("active");
+    assert.equal(getComputedStyle(buttons[0]).opacity, "0");
+    for (const i of [0, 1]) {
+      buttons[i].focus();
+      assert.ok(document.activeElement === buttons[i], "close button should accept keyboard focus");
+      assert.equal(getComputedStyle(dots[i]).display, "none");
+      assert.equal(getComputedStyle(buttons[i]).opacity, "1");
+      assert.equal(getComputedStyle(dots[1 - i]).display, "flex");
+      assert.equal(getComputedStyle(buttons[1 - i]).opacity, "0");
+    }
+    buttons[1].blur();
+    assert.equal(getComputedStyle(dots[1]).display, "flex");
+  });
+
   it("keeps disk-state markers independent from Git title colors", () => {
     const sheets = [
       lumine.styles.addStyleSheet(

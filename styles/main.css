@@ -1,3 +1,11 @@
+/* A focus change elsewhere in the pane should not rematch every status
+   dot and close button. Only their own tab can change this state. */
+@property --tabs-show-dot {
+  syntax: "*";
+  inherits: false;
+  initial-value: no;
+}
+
 .tab-bar {
   /* Package-local size (was Less `@close-icon-size`) */
   --close-icon-size: 12px;
@@ -77,36 +85,37 @@
         [data-file-state="modified"],
         [data-file-state="conflicted"],
         [data-file-state="removed"]
-      ):not(:hover, .is-hovered, :focus-within)
-      .tab-status {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      right: 11px;
-      /* Center in the tab regardless of its height: top/bottom 0 + auto
-         top/bottom margins split the leftover space evenly. */
-      margin: auto 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-      width: 6px;
-      height: 6px;
-      padding: 0;
-      border-radius: 50%;
-      background-color: var(--tab-file-state-color);
-      pointer-events: none;
+      ):not(:hover, .is-hovered, :focus-within) {
+      --tabs-show-dot: yes;
     }
 
-    /* Keep the close action reachable from the keyboard while the dot is visible. */
-    &:is(
-        [data-file-state="modified"],
-        [data-file-state="conflicted"],
-        [data-file-state="removed"]
-      ):not(:hover, .is-hovered, :focus-within)
-      .close-icon {
-      opacity: 0;
-      pointer-events: none;
+    @container style(--tabs-show-dot: yes) {
+      > .tab-status {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 11px;
+        /* Center in the tab regardless of its height: top/bottom 0 + auto
+         top/bottom margins split the leftover space evenly. */
+        margin: auto 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 6px;
+        height: 6px;
+        padding: 0;
+        border-radius: 50%;
+        background-color: var(--tab-file-state-color);
+        pointer-events: none;
+      }
+
+      /* Outrank themes that normally show the active tab's button. Keep
+         it reachable from the keyboard so focus can replace the dot. */
+      :root &[data-file-state] > button.close-icon {
+        opacity: 0;
+        pointer-events: none;
+      }
     }
 
     /* The dot describes persistence: local edits, disk divergence or backing
