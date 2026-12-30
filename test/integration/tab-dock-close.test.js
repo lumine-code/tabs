@@ -144,6 +144,33 @@ describe("the compact dock tab close button", () => {
     assert.equal(button.disabled, false);
   });
 
+  it("only mutates the shared close control when its state changes", (t) => {
+    const pane = lumine.workspace.getLeftDock().getActivePane();
+    const first = addItem(pane, "First");
+    const second = addItem(pane, "Second");
+    const fixed = addItem(pane, "Permanent", { permanent: true });
+    const other = addItem(pane, "Other permanent", { permanent: true });
+    const button = buttonFor(pane);
+    const observer = new MutationObserver(() => {});
+    t.after(() => observer.disconnect());
+    observer.observe(button, { attributes: true, attributeFilter: ["hidden", "disabled"] });
+    const mutations = () => observer.takeRecords().map((entry) => entry.attributeName);
+
+    for (const mode of ["titles", "icons"]) {
+      lumine.config.set("tabs.dockTabsMode", mode);
+      pane.activateItem(first);
+      mutations();
+      pane.activateItem(second);
+      pane.activateItem(first);
+      assert.deepEqual(mutations(), []);
+      pane.activateItem(fixed);
+      pane.activateItem(other);
+      assert.deepEqual(mutations(), ["disabled"]);
+      assert.equal(button.hidden, mode === "titles");
+      assert.equal(button.disabled, true);
+    }
+  });
+
   it("keeps the active item and re-enables closing when a close is refused", async () => {
     lumine.config.set("tabs.dockTabsMode", "icons");
     const pane = lumine.workspace.getLeftDock().getActivePane();

@@ -18,10 +18,11 @@ describe("TabBarView", () => {
   describe("when tabs reach the end of the bar", () => {
     const frame = () => new Promise(requestAnimationFrame);
 
-    async function sizeBar(width, direction = "ltr") {
+    async function sizeBar(width, direction = "ltr", { hidden = false } = {}) {
       const { tabBar } = fixture;
       const bar = tabBar.element;
       bar.style.cssText = "display:flex;overflow-x:auto;padding:0;border:0;margin:0;";
+      if (hidden) bar.style.display = "none";
       bar.style.width = width + "px";
       bar.style.direction = direction;
       for (const tab of tabBar.getTabs()) {
@@ -80,6 +81,50 @@ describe("TabBarView", () => {
         const tab = fixture.tabBar.activeTab.element.getBoundingClientRect();
         const bounds = bar.getBoundingClientRect();
         assert.ok(tab.left >= bounds.left - 1 && tab.right <= bounds.right + 1);
+      });
+
+      it(`keeps the latest ${direction} selection without measuring detached tabs`, async (t) => {
+        const bar = await sizeBar(145, direction);
+        fixture.pane.activateItem(fixture.item1);
+        bar.remove();
+        const target = fixture.tabBar.tabForItem(fixture.item2).element;
+        const visible = t.mock.method(target, "checkVisibility");
+        const bounds = t.mock.method(target, "getBoundingClientRect");
+        fixture.pane.activateItem(fixture.editor1);
+        fixture.pane.activateItem(fixture.item2);
+        assert.equal(fixture.tabBar.layout.updateOccupancy(), false);
+        assert.equal(visible.mock.callCount(), 0);
+        assert.equal(bounds.mock.callCount(), 0);
+
+        globalThis.attachToDOM(bar);
+        await frame();
+        const tab = target.getBoundingClientRect();
+        const strip = bar.getBoundingClientRect();
+        assert.ok(tab.width > 0 && tab.left >= strip.left - 1 && tab.right <= strip.right + 1);
+      });
+
+      it(`reveals a ${direction} tab immediately when the strip starts hidden`, async (t) => {
+        const { pane, tabBar, item1, item2 } = fixture;
+        const field = document.createElement("input");
+        globalThis.attachToDOM(field);
+        t.after(() => field.remove());
+        field.focus();
+        const bar = await sizeBar(145, direction, { hidden: true });
+        assert.equal(tabBar.layout.barWidth, 0);
+        const reveal = t.mock.method(tabBar.tabForItem(item2).element, "scrollIntoView");
+        pane.activateItem(item1);
+        bar.style.display = "flex";
+        pane.activateItem(item2);
+        const check = () => {
+          assert.equal(reveal.mock.callCount(), 1);
+          const tab = tabBar.activeTab.element.getBoundingClientRect();
+          const strip = bar.getBoundingClientRect();
+          assert.ok(tab.width > 0 && tab.left >= strip.left - 1 && tab.right <= strip.right + 1);
+          assert.ok(document.activeElement === field, "A reveal must leave search focus in place");
+        };
+        check();
+        await frame();
+        check();
       });
 
       it(
