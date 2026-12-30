@@ -35,6 +35,32 @@ describe("TabBarView", () => {
     }
 
     for (const direction of ["ltr", "rtl"]) {
+      it(`keeps theme widths while revealing a long ${direction} tab`, async (t) => {
+        const sheet = lumine.styles.addStyleSheet(
+          fs.readFileSync(path.join(__dirname, "../../styles/main.css"), "utf8") +
+            "\n.tab-bar > .tab { width: 90px; }",
+        );
+        t.after(() => sheet.dispose());
+        const { item1, item2, pane, tabBar } = fixture;
+        item2.title = "long document name ".repeat(12);
+        item2.emitTitleChanged();
+        const bar = await sizeBar(145, direction);
+        for (const tab of tabBar.getTabs()) tab.element.style.flex = "none";
+        for (const item of [item1, item2, item1]) {
+          pane.activateItem(item);
+          const check = () => {
+            for (const tab of tabBar.getTabs())
+              assert.equal(tab.element.getBoundingClientRect().width, 90);
+            const active = tabBar.activeTab.element.getBoundingClientRect();
+            const strip = bar.getBoundingClientRect();
+            assert.ok(active.left >= strip.left - 1 && active.right <= strip.right + 1);
+          };
+          check();
+          await frame();
+          check();
+        }
+      });
+
       it("uses the leading edge for a " + direction + " insertion target", async () => {
         await sizeBar(300, direction);
         const { interaction, tabs } = fixture.tabBar;
