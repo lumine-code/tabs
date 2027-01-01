@@ -82,6 +82,22 @@ describe("TabBarView", () => {
         assert.equal(fixture.pane.getActiveItemIndex(), 0);
       });
 
+      it("starts over after a pause or a new window clock without cancelling passive input", () => {
+        const send = (deltaY, timeStamp) => {
+          const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY });
+          Object.defineProperty(event, "timeStamp", { value: timeStamp });
+          fixture.tabBar.element.dispatchEvent(event);
+          assert.equal(event.defaultPrevented, false);
+          return fixture.pane.getActiveItemIndex();
+        };
+        assert.equal(send(100, 20), 2);
+        assert.equal(send(20, 540), 2);
+        assert.equal(send(100, 555), 0);
+        assert.equal(send(-100, 590), 0);
+        assert.equal(send(-20, 25), 0);
+        assert.equal(send(-100, 45), 2);
+      });
+
       it("accepts a full reverse step after partial trackpad motion", () => {
         wheel({ deltaY: 9 });
         wheel({ deltaY: -120 });
